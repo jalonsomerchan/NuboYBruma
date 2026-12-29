@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { waveGraceTicks, waveSpawns } from "./waves";
 import { maps } from "./maps";
 import {
   actions,
@@ -140,20 +141,10 @@ export function launch(
         return actor(x, y, (p.hero + i) % 2, true);
       });
       const enemies: Actor[] = [];
-      function spawn() {
-        for (const { platform, kind } of map.enemies) {
-          const l = map.ledges[platform];
-          enemies.push(
-            actor(l.x + l.w / 2, l.y, endless ? (kind + h.wave - 1) % 8 : kind),
-          );
-        }
-        if (endless)
-          for (let i = 1; i < Math.min(10, h.wave); i++) {
-            const l = map.ledges[i % (map.ledges.length - 1)];
-            enemies.push(actor(l.x + l.w * 0.25, l.y, (i + h.wave) % 8));
-          }
+      for (const { platform, kind } of map.enemies) {
+        const l = map.ledges[platform];
+        enemies.push(actor(l.x + l.w / 2, l.y, kind));
       }
-      spawn();
       const pool = this.add.group(),
         drops: { s: Phaser.GameObjects.Image; id: number }[] = [];
       const shots: {
@@ -631,7 +622,21 @@ export function launch(
         else if (!h.left) {
           if (endless) {
             h.wave++;
-            spawn();
+            const alive = players.filter((_, i) => h.hp[i] > 0);
+            for (const player of alive)
+              player.inv = Math.max(player.inv, waveGraceTicks);
+            for (let j = shots.length - 1; j >= 0; j--) {
+              if (!shots[j].bad) continue;
+              pool.killAndHide(shots[j].s);
+              shots.splice(j, 1);
+            }
+            for (const { x, y, kind } of waveSpawns(
+              map,
+              h.wave,
+              alive.map((a) => a.b),
+            )) {
+              enemies.push(actor(x, y, kind));
+            }
           } else finish(true);
         }
       });

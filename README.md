@@ -23,6 +23,8 @@ Al perder una vida reapareces en tu posición de salida con tres segundos de inv
 
 Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida continúa. Las pociones duran diez segundos. El escudo absorbe un golpe. La estrella de cada mapa vale 500 puntos. Busca 100 puntos extra en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y del modo infinito.
 
+En Infinito, cada nueva oleada aparece a un mínimo de 150 píxeles de tu posición en el campo lógico. Desaparecen los proyectiles rivales anteriores y tienes al menos 1,5 segundos de invulnerabilidad.
+
 ## Contenido
 
 - `src/maps.ts` contiene las 50 distribuciones y su conversión a plataformas, obstáculos y posiciones de aparición. Los pares de dígitos describen los extremos de cada tramo en una cuadrícula de diez columnas.

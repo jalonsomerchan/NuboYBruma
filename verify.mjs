@@ -21,6 +21,24 @@ try {
     await page.reload();
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
+    async function clearFirstStage(next) {
+      await page.keyboard.down("Space");
+      await page.waitForTimeout(800);
+      assert.doesNotMatch(
+        await page.locator(".hud").innerText(),
+        /Doble|Turbo|SuperSalto|Explosión|Escudo/,
+      );
+      await page.keyboard.down("KeyF");
+      await page.keyboard.up("Space");
+      await page.waitForTimeout(3200);
+      await page.keyboard.down("ArrowRight");
+      await page.keyboard.down("Space");
+      await page.waitForTimeout(710);
+      await page.keyboard.up("ArrowRight");
+      await page.keyboard.up("Space");
+      await page.getByText(next).waitFor({ timeout: 10000 });
+      await page.keyboard.up("KeyF");
+    }
     await click("Ajustes");
     await click("Resolución · 800 × 450");
     await click("Cerrar");
@@ -38,22 +56,7 @@ try {
       const r = await page.locator(".touch button").nth(3).boundingBox();
       await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
     } else {
-      await page.keyboard.down("Space");
-      await page.waitForTimeout(800);
-      assert.doesNotMatch(
-        await page.locator(".hud").innerText(),
-        /Doble|Turbo|SuperSalto|Explosión|Escudo/,
-      );
-      await page.keyboard.down("KeyF");
-      await page.keyboard.up("Space");
-      await page.waitForTimeout(3200);
-      await page.keyboard.down("ArrowRight");
-      await page.keyboard.down("Space");
-      await page.waitForTimeout(710);
-      await page.keyboard.up("ArrowRight");
-      await page.keyboard.up("Space");
-      await page.getByText(/Nivel 2/).waitFor({ timeout: 10000 });
-      await page.keyboard.up("KeyF");
+      await clearFirstStage(/Nivel 2/);
       await page.locator("canvas").waitFor();
     }
     await page.waitForTimeout(500);
@@ -67,6 +70,11 @@ try {
     await page.getByText(/Oleada 1/).waitFor();
     await page.waitForTimeout(500);
     if (!hasTouch) {
+      await clearFirstStage(/Oleada 2/);
+      const lives = page.locator(".hud span").first();
+      const before = await lives.innerText();
+      await page.waitForTimeout(1000);
+      assert.equal(await lives.innerText(), before);
       // Unlock in the isolated Playwright context only to exercise every boss arena.
       await page.evaluate(
         async () =>
