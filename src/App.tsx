@@ -465,7 +465,8 @@ export default function App() {
                 </p>
                 <p>
                   Congela a cada rival y empuja la bola al tocarla o dispararle.
-                  Encadena bajas antes de 2 segundos. Evita las rocas rojas.
+                  Las bolas rebotan tres veces. Salta los pinchos cuando veas
+                  «!» y esquiva las ráfagas de fuego.
                 </p>
                 <small>
                   ★ Busca las estrellas y explora los rincones altos.

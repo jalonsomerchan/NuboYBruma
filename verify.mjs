@@ -108,25 +108,40 @@ try {
       await click("3");
       await click("Nivel 3");
       const health = page.locator(".hud span").first();
+      // A crossing can now be harmless. Turn around and try again after the trap cycles.
+      async function crossUntil(target, firstDirection) {
+        let direction = firstDirection;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          await page.keyboard.down(direction);
+          const reached = await target
+            .waitFor({ timeout: attempt === 0 ? 3650 : 4600 })
+            .then(
+              () => true,
+              (e) => {
+                if (e.name !== "TimeoutError") throw e;
+                return false;
+              },
+            );
+          await page.keyboard.up(direction);
+          if (reached) return;
+          direction = direction === "ArrowRight" ? "ArrowLeft" : "ArrowRight";
+        }
+        throw new Error("No contact with extended spikes");
+      }
       await page.waitForTimeout(1000);
-      await page.keyboard.down("ArrowRight");
-      await health.filter({ hasText: /^\s*2\s*$/ }).waitFor();
-      await page.keyboard.up("ArrowRight");
+      await crossUntil(health.filter({ hasText: /^\s*2\s*$/ }), "ArrowRight");
       await page.screenshot({ path: "/tmp/respawn.png" });
       await page.keyboard.down("ArrowRight");
       await page.waitForTimeout(1800);
       await page.keyboard.up("ArrowRight");
       assert.equal((await health.innerText()).trim(), "2");
-      await page.waitForTimeout(1600);
-      await page.keyboard.down("ArrowLeft");
-      await health.filter({ hasText: /^\s*1\s*$/ }).waitFor();
-      await page.keyboard.up("ArrowLeft");
-      await page.waitForTimeout(3200);
-      await page.keyboard.down("ArrowRight");
-      await page
-        .getByRole("heading", { name: "Derrota" })
-        .waitFor({ timeout: 8000 });
-      await page.keyboard.up("ArrowRight");
+      await page.waitForTimeout(1360);
+      await crossUntil(health.filter({ hasText: /^\s*1\s*$/ }), "ArrowLeft");
+      await page.waitForTimeout(2100);
+      await crossUntil(
+        page.getByRole("heading", { name: "Derrota" }),
+        "ArrowRight",
+      );
       assert.equal(
         await page.locator("button:focus").innerText(),
         "Volver a jugar",

@@ -1,3 +1,5 @@
+import { spikeHit, wallImpact } from "./combat";
+import { combatArt, makeTrap } from "./effects";
 import Phaser from "phaser";
 import { waveGraceTicks, waveSpawns } from "./waves";
 import { volley } from "./attacks";
@@ -87,10 +89,8 @@ export function launch(
       const icon = (x: number, y: number, f: number, size: number) =>
         this.add.image(x, y, "foes", f).setDisplaySize(size, size);
       const effects = this.add.graphics().setDepth(5);
-      for (const x of map.hazards) {
-        this.add.circle(x, 408, 15, 0xe92548).setStrokeStyle(2, 0xffddb4);
-        icon(x, 408, 10, 23);
-      }
+      combatArt(this);
+      const traps = map.hazards.map((x, i) => makeTrap(this, x, i));
       for (const name of heroes)
         for (const [act, frames] of Object.entries(actions))
           this.anims.create({
@@ -127,7 +127,8 @@ export function launch(
           dir: 1,
           ice: 0,
           ttl: 0,
-          roll: 0,
+          roll: false,
+          bounces: 0,
           cd: 0,
           inv: player ? 100 : 0,
           buff: -1,
@@ -179,11 +180,15 @@ export function launch(
         blast = false,
       ) => {
         const s = pool.get(x, y, "foes", 13) as Phaser.GameObjects.Image;
+        if (bad)
+          s.setTexture("flare")
+            .setOrigin(0.74, 0.5)
+            .setRotation(Math.atan2(vy, vx));
+        else s.setTexture("foes", 13).setOrigin(0.5).setRotation(0);
         s.setActive(true)
           .setVisible(true)
           .setDepth(6)
-          .setDisplaySize(blast ? 26 : 18, blast ? 26 : 18)
-          .setTint(bad ? 0xff495d : 0xffffff);
+          .setDisplaySize(bad ? 38 : blast ? 26 : 18, blast ? 26 : 18);
         shots.push({ s, vx, vy, bad, blast });
       };
       const burst = (x: number, y: number, color = 0xffffff) => {
@@ -302,7 +307,8 @@ export function launch(
       };
       function move(a: Actor) {
         const { b } = a;
-        b.position.x = Phaser.Math.Clamp(b.x, 16, 784);
+        const radius = a.roll ? a.size / 2 : 16;
+        b.position.x = Phaser.Math.Clamp(b.x, radius, 800 - radius);
         if (map.world >= 5 && b.y < 83 && b.velocity.y < 0) {
           b.position.y = 83;
           b.setVelocityY(0);
@@ -340,6 +346,7 @@ export function launch(
         if (over) return;
         tick++;
         effects.clear();
+        for (const update of traps) update(tick);
         for (const item of drops)
           if (item.id >= 0)
             effects
@@ -410,7 +417,7 @@ export function launch(
             sound(980);
             a.secret = true;
           }
-          if (map.hazards.some((v) => Math.abs(v - x) < 21) && y > 408)
+          if (map.hazards.some((v, index) => spikeHit(tick, index, v - x, y)))
             harm(a, i);
           s.setAlpha(a.inv > 0 && tick % 8 < 4 ? 0.55 : 1).setTint(
             a.buff === 4 ? 0x72ffff : 0xffffff,
@@ -479,8 +486,15 @@ export function launch(
               .setOrigin(0.5)
               .setPosition(x, y - a.size / 2)
               .setAlpha(1);
-            b.setVelocityX(a.dir * 430);
-            s.angle += a.dir * 16;
+            const impact = wallImpact(x, a.size / 2, a.dir, a.bounces);
+            if (impact === "bounce") {
+              a.bounces++;
+              a.dir *= -1;
+              burst(x, y - a.size / 2, 0xb6efff);
+              sound(275 + 65 * a.bounces, 0.13, 680);
+            }
+            b.setVelocityX(a.dir * 620);
+            s.angle += a.dir * 22;
             for (const other of [...enemies])
               if (other !== a && near(other, x, y - 20, 42)) {
                 if (other.boss && !other.ttl) {
@@ -490,7 +504,7 @@ export function launch(
                 }
                 kill(other);
               }
-            if (a.s.active && (x <= 16 || x >= 784 || --a.roll <= 0)) kill(a);
+            if (a.s.active && impact === "break") kill(a);
             continue;
           }
           if (a.ttl) {
@@ -611,7 +625,7 @@ export function launch(
           players.forEach((pl, i) => {
             if (!h.hp[i] || !near(pl, x, y - 20, a.boss ? 40 : 31)) return;
             if (a.ttl && !a.roll) {
-              a.roll = 160;
+              a.roll = true;
               a.dir = pl.dir;
               pl.push = 14;
               sound(185);
@@ -622,12 +636,13 @@ export function launch(
           const { s, vx, vy, bad, blast } = shots[j];
           s.x += vx;
           s.y += vy;
-          if (bad)
+          if (bad && p.fx) {
+            const tail = (tick + j) % 5;
+            const scale = (26 + tail * 2) / Math.hypot(vx, vy);
             effects
-              .fillStyle(0xfa234b)
-              .fillCircle(s.x, s.y, 11)
-              .lineStyle(2, 0xffeb93)
-              .strokeCircle(s.x, s.y, 11);
+              .fillStyle(tail % 2 ? 0xffb829 : 0xff5221, 0.95)
+              .fillRect(s.x - vx * scale - 2, s.y - vy * scale - 2, 4, 4);
+          }
           let gone = s.x < 0 || s.x > 800 || s.y < 0 || s.y > 450;
           if (bad)
             players.forEach((a, i) => {
@@ -640,7 +655,7 @@ export function launch(
             for (const a of enemies)
               if (!a.roll && near(a, s.x, s.y, a.boss ? 39 : 25)) {
                 if (a.ttl) {
-                  a.roll = 160;
+                  a.roll = true;
                   a.dir = Math.sign(vx);
                 } else if (blast)
                   enemies.filter((e) => near(e, s.x, s.y, 85)).forEach(hit);
