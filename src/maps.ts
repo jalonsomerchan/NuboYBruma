@@ -1,9 +1,11 @@
+import { regions, expansionMaps } from "./expansion";
 export const worlds = [
   "Bosque nevado",
   "Pueblo invernal",
   "Mina de cristales",
   "Castillo encantado",
   "Montaña de las tormentas",
+  ...regions.map((r) => r.name),
 ];
 // Each digit spans 80 px. Pairs encode start and inclusive end on each terrace, bottom first.
 const plans = [
@@ -58,7 +60,7 @@ const plans = [
   "014689 2379 013568",
   "124589 0269 3578",
 ];
-export const maps = plans.map((plan, i) => {
+const original = plans.map((plan, i) => {
   const world = Math.floor(i / 10),
     boss = i % 10 === 9;
   // Different terrace profiles (heights measured up from the floor).
@@ -74,18 +76,13 @@ export const maps = plans.map((plan, i) => {
     [92, 176, 262],
     [100, 194, 280],
   ];
-  const ledges = plan
-    .split(" ")
-    .flatMap((row, r) =>
-      Array.from(row.matchAll(/(.)(.)/g), ([, a, b]) => ({
-        x: +a * 80 + 19,
-        w: (+b - +a + 1) * 80 - 38,
-        y:
-          420 -
-          profiles[i % 10][r] +
-          (i < 4 ? 0 : (((+a + world) % 3) - 1) * 6),
-      })),
-    );
+  const ledges = plan.split(" ").flatMap((row, r) =>
+    Array.from(row.matchAll(/(.)(.)/g), ([, a, b]) => ({
+      x: +a * 80 + 19,
+      w: (+b - +a + 1) * 80 - 38,
+      y: 420 - profiles[i % 10][r] + (i < 4 ? 0 : (((+a + world) % 3) - 1) * 6),
+    })),
+  );
   if (i >= 10 && [5, 6, 7, 8].includes(i % 10)) {
     const base = ledges.at(-1)!;
     ledges.push({ x: Math.min(630, base.x + 15), w: 148, y: 99 });
@@ -114,3 +111,8 @@ export const maps = plans.map((plan, i) => {
           ],
   };
 });
+
+export const maps = [...original, ...expansionMaps];
+export const worldLevels = worlds.map((_, world) =>
+  maps.flatMap((m, i) => (m.world === world ? [i] : [])),
+);

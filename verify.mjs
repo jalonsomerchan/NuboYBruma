@@ -75,26 +75,30 @@ try {
       const before = await lives.innerText();
       await page.waitForTimeout(1000);
       assert.equal(await lives.innerText(), before);
-      // Unlock in the isolated Playwright context only to exercise every boss arena.
-      await page.evaluate(
-        async () =>
-          new Promise((resolve, reject) => {
-            const req = indexedDB.open("nuboybruma");
-            req.onsuccess = () => {
-              const tx = req.result.transaction("profile", "readwrite");
-              const store = tx.objectStore("profile"),
-                profile = store.get(1);
-              profile.onsuccess = () => {
-                if (profile.result.open !== 2) reject(new Error("unlock"));
-                store.put({ ...profile.result, open: 50 });
+      // Unlock only inside this isolated browser profile.
+      const unlock = async (open) =>
+        page.evaluate(
+          async (open) =>
+            new Promise((resolve, reject) => {
+              const req = indexedDB.open("nuboybruma");
+              req.onsuccess = () => {
+                const tx = req.result.transaction("profile", "readwrite");
+                const store = tx.objectStore("profile"),
+                  profile = store.get(1);
+                profile.onsuccess = () => {
+                  if (open === 50 && profile.result.open !== 2)
+                    reject(new Error("unlock"));
+                  store.put({ ...profile.result, open });
+                };
+                tx.oncomplete = () => {
+                  req.result.close();
+                  resolve(true);
+                };
               };
-              tx.oncomplete = () => {
-                req.result.close();
-                resolve(true);
-              };
-            };
-          }),
-      );
+            }),
+          open,
+        );
+      await unlock(50);
       // Cross the same ground hazard again while protected after respawning.
       await page.reload();
       await click("Jugar");
@@ -129,20 +133,36 @@ try {
       );
       await page.keyboard.press("Enter");
       await page.getByText(/Nivel 3/).waitFor();
+      await unlock(100);
       for (const [world, name] of [
         "Asta Real",
         "Don Canela",
         "Geoda",
         "Conde Umbral",
         "Tempestad",
+        "Almirante Colmillo",
+        "Rey Péndulo",
+        "Sierpe de jade",
+        "Basalto",
+        "Reina Nácar",
+        "Helión",
+        "Doctor Corvo",
+        "Micelio",
+        "Mantarraya astral",
+        "Fénix boreal",
       ].entries()) {
         await page.reload();
         await click("Jugar");
-        await page.getByText("5. Montaña de las tormentas").waitFor();
-        for (let i = world; i < 4; i++)
+        await page.getByText("15. Trono de la aurora").waitFor();
+        for (let i = world; i < 14; i++)
           await page.locator(".row button").first().click();
-        await click(String((world + 1) * 10));
-        await click("Nivel " + (world + 1) * 10);
+        const n = world < 5 ? (world + 1) * 10 : 50 + (world - 4) * 5;
+        assert.equal(
+          await page.locator(".levels button").count(),
+          world < 5 ? 10 : 5,
+        );
+        await click(String(n));
+        await click("Nivel " + n);
         await page.getByText(new RegExp(name)).waitFor();
         await page.waitForTimeout(1000);
         await page.screenshot({ path: "/tmp/boss" + world + ".png" });

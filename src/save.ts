@@ -1,3 +1,4 @@
+import { maps } from "./maps";
 import Dexie from "dexie";
 const db = new Dexie("nuboybruma");
 db.version(1).stores({ profile: "id" });
@@ -42,6 +43,6 @@ export function result(
     kills: p.kills + kills,
     combo: Math.max(combo, p.combo),
     stars: star && level >= 0 ? [...new Set([...p.stars, level])] : p.stars,
-    open: win ? Math.max(p.open, Math.min(50, level + 2)) : p.open,
+    open: win ? Math.max(p.open, Math.min(maps.length, level + 2)) : p.open,
   };
 }

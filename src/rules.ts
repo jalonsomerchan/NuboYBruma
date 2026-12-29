@@ -29,7 +29,45 @@ export const bosses = [
   ["Tempestad", 96, 26, "storm"],
 ] as const;
 export const powers = ["Doble", "Turbo", "SuperSalto", "Explosión", "Escudo"];
-export const roster = [...foes, ...bosses];
+export const elite = [
+  ["Pinza polar", 76, 5, "claw"],
+  ["Zorro de cuerda", 105, 5, "sprint"],
+  ["Escarabajo jade", 62, 8, "vault"],
+  ["Medusa abisal", 72, 5, "pulse"],
+  ["Búho vigía", 54, 6, "sniper"],
+  ["Liebre de acero", 114, 7, "pounce"],
+] as const;
+export const guardians = [
+  ["Almirante Colmillo", 76, 28, "broadside"],
+  ["Rey Péndulo", 84, 30, "gears"],
+  ["Sierpe de jade", 106, 31, "fangs"],
+  ["Basalto", 65, 34, "eruption"],
+  ["Reina Nácar", 96, 35, "tides"],
+  ["Helión", 110, 36, "eclipse"],
+  ["Doctor Corvo", 98, 37, "feathers"],
+  ["Micelio", 81, 40, "spores"],
+  ["Mantarraya astral", 114, 42, "orbit"],
+  ["Fénix boreal", 119, 45, "aurora"],
+] as const;
+export const roster = [...foes, ...bosses, ...elite, ...guardians];
+export const expansionStart = foes.length + bosses.length;
+export const guardianStart = expansionStart + elite.length;
+export const isBoss = (id: number) =>
+  (id >= foes.length && id < expansionStart) || id >= guardianStart;
+const animationRates = [
+  10, 14, 18, 6, 16, 19, 7, 12, 15, 12, 21, 11, 8, 8, 5, 12, 9, 10, 6, 12, 10,
+  8, 14, 9, 7, 9, 13, 7, 6,
+];
+const sprites = roster.map((_, id) => {
+  const extra = id >= expansionStart;
+  return (extra ? ["extra", "extraAlt"] : ["foes", "alt"]).map((texture) => ({
+    texture,
+    frame: extra ? id - expansionStart : id,
+  }));
+});
+export function skin(id: number, clock: number) {
+  return sprites[id][Math.floor(clock / animationRates[id]) % 2];
+}
 export function landing(
   x: number,
   prev: number,

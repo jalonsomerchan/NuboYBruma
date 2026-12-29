@@ -9,7 +9,7 @@ Con Node 24, ejecuta `npm ci` y `npm run dev`. Para generar la versión estátic
 - `npm test` comprueba física, controles, hielo, daño, combos, mapas y guardado.
 - `npm run lint` ejecuta Oxlint.
 - `npx playwright install chromium` prepara el navegador de pruebas.
-- `npm run test:browser` compila y ejecuta la prueba sin conexión. Usa perfiles temporales, completa el primer nivel, verifica el desbloqueo y abre las cinco arenas de jefe con una partida de prueba. También abre cooperativo con emulación táctil e infinito.
+- `npm run test:browser` compila y ejecuta la prueba sin conexión. Usa perfiles temporales, completa el primer nivel, verifica el desbloqueo y abre las quince arenas de jefe con una partida de prueba. También abre cooperativo con emulación táctil e infinito.
 
 ## Cómo jugar
 
@@ -25,9 +25,30 @@ Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida conti
 
 En Infinito, cada nueva oleada aparece a un mínimo de 150 píxeles de tu posición en el campo lógico. Desaparecen los proyectiles rivales anteriores y tienes al menos 1,5 segundos de invulnerabilidad.
 
+## Campaña
+
+Los cinco mundos iniciales conservan sus diez niveles. Al derrotar a Tempestad en el nivel 50, la campaña continúa en el Puerto del naufragio. Si tu partida se guardó con la versión anterior y ya completaste el juego, vuelve a ganar el 50 para abrir el 51. La versión anterior no distinguía las victorias finales de las derrotas en sus récords.
+
+| Niveles | Mundo | Jefe |
+|---|---|---|
+| 51–55 | Puerto del naufragio | Almirante Colmillo |
+| 56–60 | Fábrica de las horas | Rey Péndulo |
+| 61–65 | Jardín de jade | Sierpe de jade |
+| 66–70 | Caldera de obsidiana | Basalto |
+| 71–75 | Arrecife sumergido | Reina Nácar |
+| 76–80 | Dunas del eclipse | Helión |
+| 81–85 | Necrópolis de niebla | Doctor Corvo |
+| 86–90 | Gruta de esporas | Micelio |
+| 91–95 | Observatorio sideral | Mantarraya astral |
+| 96–100 | Trono de la aurora | Fénix boreal |
+
+Pinza polar dispara en ambas direcciones. El zorro de cuerda encadena dos carreras. El escarabajo jade salta hacia ti y resiste ocho impactos. La medusa abisal cubre la zona inferior con tres disparos. El búho vigía apunta a tu posición futura y la liebre de acero ataca con saltos rápidos. Fíjate en la exclamación antes del ataque.
+
 ## Contenido
 
-- `src/maps.ts` contiene las 50 distribuciones y su conversión a plataformas, obstáculos y posiciones de aparición. Los pares de dígitos describen los extremos de cada tramo en una cuadrícula de diez columnas.
+- `src/expansion.ts` define las plataformas, las patrullas y los obstáculos de los mundos 6 a 15. `src/attacks.ts` contiene los patrones de disparo.
+
+- `src/maps.ts` reúne las 100 distribuciones y su conversión a plataformas, obstáculos y posiciones de aparición. Los pares de dígitos describen los extremos de cada tramo en una cuadrícula de diez columnas.
 - `src/rules.ts` agrupa los registros de personajes, animaciones, enemigos, jefes y potenciadores, además de reglas compartidas con las pruebas.
 - `src/game.ts` contiene la escena, los patrones de ataque y la simulación. Los patrones nuevos requieren implementar su comportamiento en la escena.
 - `public` contiene las ilustraciones y atlas originales. Cada atlas tiene 16 celdas de 128 × 128.

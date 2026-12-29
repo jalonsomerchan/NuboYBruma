@@ -9,6 +9,7 @@ import {
   points,
   chainAt,
   roster,
+  isBoss,
   jumpSpeed,
   gravity,
   runSpeed,
@@ -40,11 +41,11 @@ it("rewards chains and expires them", () => {
   expect(points(chainAt(2, 119))).toBe(300);
   expect(chainAt(2, 120)).toBe(1);
 });
-it("has 50 unique layouts with routes using discrete jump physics", () => {
-  expect(new Set(maps.map((m) => JSON.stringify(m.ledges))).size).toBe(50);
+it("has 100 unique layouts with routes using discrete jump physics", () => {
+  expect(new Set(maps.map((m) => JSON.stringify(m.ledges))).size).toBe(100);
   maps.forEach(({ ledges, enemies }, i) => {
-    expect(enemies.filter((e) => e.kind >= 8).length).toBe(
-      i % 10 === 9 ? 1 : 0,
+    expect(enemies.filter((e) => isBoss(e.kind)).length).toBe(
+      (i < 50 ? i % 10 === 9 : i % 5 === 4) ? 1 : 0,
     );
     for (const e of enemies) expect(ledges[e.platform]).toBeDefined();
     const reached = new Set(ledges.slice(-1));

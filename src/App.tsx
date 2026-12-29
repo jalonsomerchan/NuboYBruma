@@ -27,7 +27,7 @@ import { load, save, result, initial, type Profile } from "./save";
 import { useMenu } from "./menu";
 import { blank, keys, launch } from "./game";
 import { heroes } from "./rules";
-import { maps, worlds } from "./maps";
+import { maps, worlds, worldLevels } from "./maps";
 import { tone } from "./audio";
 import "@fontsource/lilita-one/latin-400.css";
 import "@fontsource/nunito/latin-800.css";
@@ -175,7 +175,7 @@ export default function App() {
   const menu = (two: boolean, infinite = false) => {
     pair(two);
     select(infinite ? -1 : p.open - 1);
-    view(Math.floor((p.open - 1) / 10));
+    view(maps[p.open - 1].world);
     go(infinite ? "Infinito" : "Campaña");
   };
   const touch = (code: string, icon: React.ReactNode) => (
@@ -320,8 +320,8 @@ export default function App() {
             <h1>
               {campaign && coop
                 ? "Cooperativo"
-                : page === "Victoria" && level === 49
-                  ? "¡Cumbre conquistada!"
+                : page === "Victoria" && level === maps.length - 1
+                  ? "¡Aurora conquistada!"
                   : page === "Derrota" && level < 0
                     ? "Oleada " + h.wave
                     : page}
@@ -335,7 +335,7 @@ export default function App() {
                     disabled={!world}
                     onClick={() => {
                       view(world - 1);
-                      select(world * 10 - 10);
+                      select(worldLevels[world - 1][0]);
                     }}
                   >
                     <ChevronLeft />
@@ -344,29 +344,27 @@ export default function App() {
                   <button
                     title="Mundo siguiente"
                     data-world="next"
-                    disabled={world === 4}
+                    disabled={world === worlds.length - 1}
                     onClick={() => {
                       view(world + 1);
-                      select(world * 10 + 10);
+                      select(worldLevels[world + 1][0]);
                     }}
                   >
                     <ChevronRight />
                   </button>
                 </div>
                 <div className="levels">
-                  {Array.from({ length: 10 }, (_, i) => world * 10 + i).map(
-                    (n) => (
-                      <button
-                        key={n}
-                        className={n === level ? "chosen" : ""}
-                        disabled={!scores && n >= p.open}
-                        onClick={() => select(n)}
-                      >
-                        {!scores && n >= p.open ? <Lock /> : n + 1}
-                        {p.stars.includes(n) && <Star fill="gold" />}
-                      </button>
-                    ),
-                  )}
+                  {worldLevels[world].map((n) => (
+                    <button
+                      key={n}
+                      className={n === level ? "chosen" : ""}
+                      disabled={!scores && n >= p.open}
+                      onClick={() => select(n)}
+                    >
+                      {!scores && n >= p.open ? <Lock /> : n + 1}
+                      {p.stars.includes(n) && <Star fill="gold" />}
+                    </button>
+                  ))}
                 </div>
               </>
             )}
@@ -386,7 +384,7 @@ export default function App() {
                 </p>
                 <small>
                   {p.games} partidas · {p.kills} bajas · Combo ×{p.combo} · ★{" "}
-                  {p.stars.length}/50
+                  {p.stars.length}/{maps.length}
                 </small>
               </>
             )}

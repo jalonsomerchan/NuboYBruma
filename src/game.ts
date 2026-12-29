@@ -1,10 +1,14 @@
 import Phaser from "phaser";
 import { waveGraceTicks, waveSpawns } from "./waves";
+import { volley } from "./attacks";
 import { maps } from "./maps";
 import {
   actions,
   heroes,
   roster,
+  skin,
+  isBoss,
+  expansionStart,
   powers,
   input,
   landing,
@@ -58,7 +62,12 @@ export function launch(
     preload() {
       this.load.image("bg", "/bg" + map.world + ".webp");
       this.load.image("tile", "/tile" + map.world + ".png");
-      for (const k of [...heroes, "foes", "alt"])
+      for (const k of [
+        ...heroes,
+        "foes",
+        "alt",
+        ...(map.world >= 5 ? ["extra", "extraAlt"] : []),
+      ])
         this.load.spritesheet(k, "/" + k + ".png", {
           frameWidth: 128,
           frameHeight: 128,
@@ -94,11 +103,17 @@ export function launch(
         last = -200,
         over = false;
       const actor = (x: number, y: number, id: number, player = false) => {
-        const boss = id >= 8,
+        const boss = isBoss(id),
           size = boss ? 76 : player ? 52 : 46;
         const b = this.physics.add.body(x, y, 1, 1);
+        const base = skin(id, 0);
         const s = this.add
-          .sprite(x, y, player ? heroes[id] : "foes", player ? 0 : id)
+          .sprite(
+            x,
+            y,
+            player ? heroes[id] : base.texture,
+            player ? 0 : base.frame,
+          )
           .setOrigin(0.5, 1)
           .setDepth(player ? 4 : 2);
         return {
@@ -123,6 +138,7 @@ export function launch(
           run: 0,
           push: 0,
           clock: 0,
+          windup: id >= expansionStart && !boss ? Math.floor(x + y) % 97 : 0,
           coat: icon(x, y, 13, size).setDepth(3).setVisible(false),
           mark: this.add
             .text(x, y, "!", {
@@ -287,6 +303,10 @@ export function launch(
       function move(a: Actor) {
         const { b } = a;
         b.position.x = Phaser.Math.Clamp(b.x, 16, 784);
+        if (map.world >= 5 && b.y < 83 && b.velocity.y < 0) {
+          b.position.y = 83;
+          b.setVelocityY(0);
+        }
         a.ground = false;
         if (a.drop > 0) a.drop--;
         else if (b.velocity.y >= 0)
@@ -432,9 +452,18 @@ export function launch(
               ? pl
               : best,
           );
-          const dx = target.b.x - x,
-            dy = target.b.y - y;
-          const phase = ++a.clock % Math.max(100, 190 - h.wave * 4 - id * 3);
+          const dx = target.b.x - x;
+          const period =
+            id >= expansionStart
+              ? a.boss
+                ? 156 - map.world * 3
+                : 172 - (id % 4) * 10
+              : Math.max(100, 190 - h.wave * 4 - id * 3);
+          const phase = (++a.clock - a.windup) % period;
+          const flying =
+            pattern === "fly" || pattern === "phase" || pattern === "pulse";
+          const appearance = skin(id, a.clock);
+
           a.mark.setVisible(false);
           if (a.ice > 0 && !a.ttl) {
             effects
@@ -468,7 +497,7 @@ export function launch(
             a.ttl = thaw(a.ttl);
             if (!a.ttl) {
               a.ice = 0;
-              s.setTexture("foes", id);
+              s.setTexture(appearance.texture, appearance.frame);
             } else {
               s.setTexture("foes", 13).setAlpha(
                 a.ttl < 70 && tick % 10 < 5 ? 0.6 : 1,
@@ -476,7 +505,7 @@ export function launch(
               a.coat.setVisible(false);
             }
           } else {
-            if (pattern === "fly" || pattern === "phase") {
+            if (flying) {
               if (y < 95) b.position.y = 95;
               if (y > 418) b.position.y = 418;
             }
@@ -497,58 +526,76 @@ export function launch(
 
             if (pattern === "charge" && phase === 40)
               a.dir = Math.sign(dx) || 1;
-            s.setTexture(
-              Math.floor(
-                a.clock / [10, 14, 18, 6, 16, 19, 7, 12, 15, 12, 21, 11, 8][id],
-              ) % 2
-                ? "alt"
-                : "foes",
-              id,
-            );
+            if (pattern === "vault" && phase === 42 && a.ground) {
+              a.dir = Math.sign(dx) || 1;
+              b.setVelocityY(-555);
+            }
+            if (
+              pattern === "pounce" &&
+              (phase === 42 || phase === 100) &&
+              a.ground
+            ) {
+              a.dir = Math.sign(dx) || 1;
+              b.setVelocityY(-375);
+            }
+            if (pattern === "sprint" && (phase === 42 || phase === 91))
+              a.dir = Math.sign(dx) || 1;
+            if (pattern === "sniper" && phase < 52) a.dir = Math.sign(dx) || 1;
+            if (
+              s.texture.key !== appearance.texture ||
+              Number(s.frame.name) !== appearance.frame
+            )
+              s.setTexture(appearance.texture, appearance.frame);
             const dash =
+              (pattern === "pounce" && !a.ground) ||
+              (pattern === "sprint" &&
+                ((phase >= 42 && phase < 63) ||
+                  (phase >= 91 && phase < 112))) ||
               (pattern === "slide" && phase < 55) ||
               (pattern === "charge" && phase > 40 && phase < 95);
             b.setVelocityX(
-              speed *
+              (pattern === "sniper" && phase < 52 ? 0 : speed) *
                 a.dir *
                 (dash ? 3 : 1) *
                 Math.min(2, 1 + h.wave * 0.035) *
                 (1 - (0.55 * a.ice) / max),
             );
-            if (a.boss || pattern === "shoot") {
+            if (a.boss || pattern === "shoot" || id >= expansionStart) {
               a.mark
-                .setPosition(x - 6, y - a.size - 14)
+                .setPosition(x - 6, Math.max(39, y - a.size - 14))
                 .setVisible(phase > 0 && phase < 42);
-              if (phase === 42) {
-                const angle = Math.atan2(dy, dx);
-                if (pattern === "rain" || pattern === "storm")
-                  for (let j = 0; j < 6; j++)
-                    bolt((target.b.x + j * 137) % 800, 40, 0, 3, true);
-                if (pattern === "ring")
-                  for (let j = 0; j < 10; j++)
-                    bolt(
-                      x,
-                      y - 25,
-                      Math.cos(j * 0.628) * 3,
-                      Math.sin(j * 0.628) * 3,
-                      true,
-                    );
-                if (pattern !== "rain" && pattern !== "ring")
-                  for (const v of pattern === "fan"
-                    ? [-0.4, 0, 0.4]
-                    : pattern === "seek"
-                      ? [-0.18, 0.18]
-                      : [0])
-                    bolt(
-                      x,
-                      y - 22,
-                      Math.cos(angle + v) * (pattern === "seek" ? 5 : 3),
-                      Math.sin(angle + v) * (pattern === "seek" ? 5 : 3),
-                      true,
+              if (
+                (pattern === "sprint" || pattern === "pounce") &&
+                phase > 67 &&
+                phase < (pattern === "sprint" ? 91 : 100)
+              )
+                a.mark.setVisible(true);
+              if (phase > 0 && phase < 42 && pattern === "eruption") {
+                for (let j = 0; j < 7; j++)
+                  effects
+                    .fillStyle(0xff754f, 0.8)
+                    .fillTriangle(
+                      ((target.b.x + j * 117) % 800) - 7,
+                      420,
+                      ((target.b.x + j * 117) % 800) + 7,
+                      420,
+                      (target.b.x + j * 117) % 800,
+                      405,
                     );
               }
+              if (phase === 42)
+                volley(
+                  pattern,
+                  x,
+                  y,
+                  target.b.x,
+                  target.b.y,
+                  target.b.velocity.x,
+                  Math.floor((a.clock - a.windup) / period),
+                  bolt,
+                );
             }
-            if (pattern === "fly" || pattern === "phase")
+            if (flying)
               b.setVelocityY(
                 Math.sin(tick / (id === 3 ? 15 : 32)) * 55 - gravity / 60,
               );
