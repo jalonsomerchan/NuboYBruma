@@ -1,3 +1,4 @@
+import { drawTerrain } from "./terrain";
 import { spikeHit, wallImpact } from "./combat";
 import { combatArt, makeTrap } from "./effects";
 import Phaser from "phaser";
@@ -81,11 +82,7 @@ export function launch(
         .setDisplaySize(840, 470)
         .setTint(0xb9c5e0);
       this.cameras.main.setZoom(q).centerOn(400, 225);
-      for (const l of map.ledges)
-        this.add
-          .image(l.x, l.y, "tile")
-          .setOrigin(0)
-          .setDisplaySize(l.w, l.y === 420 ? 40 : 26);
+      drawTerrain(this, endless ? 0 : index);
       const icon = (x: number, y: number, f: number, size: number) =>
         this.add.image(x, y, "foes", f).setDisplaySize(size, size);
       const effects = this.add.graphics().setDepth(5);
