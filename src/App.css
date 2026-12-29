@@ -324,3 +324,12 @@ aside {
     animation: none;
   }
 }
+main[data-navigating] button:focus,
+button:focus-visible {
+  outline: 0.32cqw solid #fff584;
+  outline-offset: 0.42cqw;
+  filter: brightness(1.13) drop-shadow(0 0 0.45cqw #113472);
+  transition:
+    outline-offset 0.1s,
+    filter 0.1s;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Volume2,
   VolumeX,
@@ -24,6 +24,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { load, save, result, initial, type Profile } from "./save";
+import { useMenu } from "./menu";
 import { blank, keys, launch } from "./game";
 import { heroes } from "./rules";
 import { maps, worlds } from "./maps";
@@ -104,6 +105,7 @@ export default function App() {
     [world, view] = useState(0),
     [h, show] = useState(blank),
     [full, expand] = useState(false),
+    [screenHint, hint] = useState(false),
     [error, warn] = useState(false);
   const host = useRef<HTMLDivElement>(null),
     game = useRef<ReturnType<typeof launch> | null>(null);
@@ -120,23 +122,23 @@ export default function App() {
     document.addEventListener("fullscreenchange", change);
     return () => document.removeEventListener("fullscreenchange", change);
   }, []);
-  function stop() {
+  const stop = useCallback(() => {
     keys.clear();
     game.current?.destroy(true);
     game.current = null;
     go("Inicio");
-  }
-  function pause() {
+  }, []);
+  const pause = useCallback(() => {
     if (game.current) {
       keys.clear();
       game.current.scene.pause("stage");
       go("Pausa");
     }
-  }
-  function resume() {
+  }, []);
+  const resume = useCallback(() => {
     game.current?.scene.resume("stage");
     go("Juego");
-  }
+  }, []);
   function start(n: number, profile = p) {
     game.current?.destroy(true);
     keys.clear();
@@ -149,7 +151,6 @@ export default function App() {
       coop,
       profile,
       show,
-      pause,
       (data, won) => {
         const next = result(
           profile,
@@ -170,71 +171,7 @@ export default function App() {
       },
     );
   }
-  useEffect(() => {
-    let frame = 0,
-      held = true;
-    const back = () =>
-      page === "Juego" ? pause() : page === "Pausa" ? resume() : stop();
-    function press(e: KeyboardEvent) {
-      if (e.code === "Escape" && !e.repeat) back();
-      else if (page === "Juego") {
-        e.preventDefault();
-        keys.add(e.code);
-      } else if (e.code.startsWith("Arrow")) {
-        e.preventDefault();
-        focusNext(["ArrowRight", "ArrowDown"].includes(e.code) ? 1 : -1);
-      }
-    }
-    function focusNext(d: number) {
-      const list = Array.from(
-        document.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
-      ).filter((b) => b.offsetWidth);
-      list[
-        (list.indexOf(document.activeElement as HTMLButtonElement) +
-          d +
-          list.length) %
-          list.length
-      ]?.focus();
-    }
-    const release = (e: KeyboardEvent) => keys.delete(e.code);
-    function poll() {
-      const pad = Array.from(navigator.getGamepads?.() ?? []).find(Boolean);
-      if (pad) {
-        const b = (i: number) => pad.buttons[i]?.pressed;
-        const d =
-          b(12) || b(14) || pad.axes.some((a) => a < -0.6)
-            ? -1
-            : b(13) || b(15) || pad.axes.some((a) => a > 0.6)
-              ? 1
-              : 0;
-        if (!held) {
-          if (d) focusNext(d);
-          else if (b(1)) back();
-          else if (b(9) && page === "Pausa") resume();
-          else if (b(0))
-            ((document.activeElement as HTMLButtonElement)?.tagName === "BUTTON"
-              ? (document.activeElement as HTMLButtonElement)
-              : document.querySelector<HTMLButtonElement>(".primary")
-            )?.click();
-        }
-        held = !!(d || b(0) || b(1) || b(9));
-      }
-      frame = requestAnimationFrame(poll);
-    }
-    if (page !== "Juego") poll();
-    const blur = () => {
-      if (page === "Juego") pause();
-    };
-    window.addEventListener("blur", blur);
-    window.addEventListener("keydown", press);
-    window.addEventListener("keyup", release);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("blur", blur);
-      window.removeEventListener("keydown", press);
-      window.removeEventListener("keyup", release);
-    };
-  }, [page]);
+  useMenu(page, pause, resume, stop);
   const menu = (two: boolean, infinite = false) => {
     pair(two);
     select(infinite ? -1 : p.open - 1);
@@ -295,11 +232,16 @@ export default function App() {
             {document.fullscreenEnabled && (
               <button
                 title="Pantalla completa"
-                onClick={() =>
-                  full
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen()
-                }
+                onClick={async () => {
+                  try {
+                    if (full) await document.exitFullscreen();
+                    else await document.documentElement.requestFullscreen();
+                    hint(false);
+                  } catch {
+                    hint(true);
+                    window.setTimeout(() => hint(false), 4000);
+                  }
+                }}
               >
                 {full ? <Minimize /> : <Maximize />}
               </button>
@@ -388,6 +330,8 @@ export default function App() {
               <>
                 <div className="row">
                   <button
+                    title="Mundo anterior"
+                    data-world="previous"
                     disabled={!world}
                     onClick={() => {
                       view(world - 1);
@@ -398,6 +342,8 @@ export default function App() {
                   </button>
                   {world + 1}. {worlds[world]}
                   <button
+                    title="Mundo siguiente"
+                    data-world="next"
                     disabled={world === 4}
                     onClick={() => {
                       view(world + 1);
@@ -506,6 +452,13 @@ export default function App() {
             {page === "Controles" && (
               <>
                 <p>
+                  Menús · Flechas, WASD, cruceta o palanca.
+                  <br />
+                  Enter, espacio o A para aceptar. Esc o B para volver.
+                  <br />
+                  Q/E o LB/RB para cambiar de mundo.
+                  <br />
+                  <br />
                   Muévete con A/D, flechas o palanca. Baja con S o ↓.
                   <br />
                   Salta con W, ↑, espacio o A del mando.
@@ -542,6 +495,12 @@ export default function App() {
             )}
           </section>
         </div>
+      )}
+      {screenHint && page === "Inicio" && (
+        <aside>
+          El navegador requiere Enter o un toque para activar la pantalla
+          completa.
+        </aside>
       )}
       {error && <aside>No se pudo guardar en este dispositivo</aside>}
     </main>

@@ -13,6 +13,8 @@ Con Node 24, ejecuta `npm ci` y `npm run dev`. Para generar la versión estátic
 
 ## Cómo jugar
 
+En los menús, usa flechas o WASD, cruceta o palanca izquierda. Confirma con Enter, espacio o A y vuelve con Esc, Retroceso o B. Cambia de mundo con Q/E o LB/RB. Tab y Mayús + Tab recorren las opciones disponibles. Esc o Start abren y cierran la pausa.
+
 Muévete con A/D o flechas y salta con W, ↑ o espacio. Baja con S o ↓. Mantén F, Z o X para lanzar nieve. Pisa o dispara a un rival completamente congelado para hacerlo rodar. El hielo se rompe al cabo de seis segundos. Encadena bajas en menos de dos segundos. Las rocas rojas y los proyectiles enemigos quitan una vida.
 
 Un mando estándar usa palanca o cruceta, A para saltar, X o gatillo derecho para disparar y Start para pausar. Con un mando en cooperativo, el teclado o los botones táctiles controlan al primer personaje. Con dos mandos se asignan por orden de conexión. En Steam Deck usa la plantilla de mando estándar.

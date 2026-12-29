@@ -105,6 +105,22 @@ try {
       await page.waitForTimeout(1800);
       await page.keyboard.up("ArrowRight");
       assert.equal((await health.innerText()).trim(), "2");
+      await page.waitForTimeout(1600);
+      await page.keyboard.down("ArrowLeft");
+      await health.filter({ hasText: /^\s*1\s*$/ }).waitFor();
+      await page.keyboard.up("ArrowLeft");
+      await page.waitForTimeout(3200);
+      await page.keyboard.down("ArrowRight");
+      await page
+        .getByRole("heading", { name: "Derrota" })
+        .waitFor({ timeout: 8000 });
+      await page.keyboard.up("ArrowRight");
+      assert.equal(
+        await page.locator("button:focus").innerText(),
+        "Volver a jugar",
+      );
+      await page.keyboard.press("Enter");
+      await page.getByText(/Nivel 3/).waitFor();
       for (const [world, name] of [
         "Asta Real",
         "Don Canela",

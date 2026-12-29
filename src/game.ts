@@ -41,7 +41,6 @@ export function launch(
   coop: boolean,
   p: Profile,
   hud: (h: HUD) => void,
-  pause: () => void,
   end: (h: HUD, win: boolean) => void,
 ) {
   const endless = index < 0,
@@ -92,8 +91,7 @@ export function launch(
           });
       let tick = 0,
         last = -200,
-        over = false,
-        paused = true;
+        over = false;
       const actor = (x: number, y: number, id: number, player = false) => {
         const boss = id >= 8,
           size = boss ? 76 : player ? 52 : 46;
@@ -343,9 +341,6 @@ export function launch(
         const pads = Array.from(navigator.getGamepads?.() ?? []).filter(
           Boolean,
         ) as Gamepad[];
-        const start = pads.some((g) => g.buttons[9]?.pressed);
-        if (start && !paused) pause();
-        paused = start;
         players.forEach((a, i) => {
           if (!h.hp[i]) {
             a.b.setVelocity(0, 0);
