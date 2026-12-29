@@ -26,7 +26,7 @@ import {
 import { load, save, result, initial, type Profile } from "./save";
 import { blank, keys, launch } from "./game";
 import { heroes } from "./rules";
-import { worlds } from "./maps";
+import { maps, worlds } from "./maps";
 import { tone } from "./audio";
 import "@fontsource/lilita-one/latin-400.css";
 import "@fontsource/nunito/latin-800.css";
@@ -137,7 +137,7 @@ export default function App() {
     game.current?.scene.resume("stage");
     go("Juego");
   }
-  function start(n: number) {
+  function start(n: number, profile = p) {
     game.current?.destroy(true);
     keys.clear();
     select(n);
@@ -147,12 +147,25 @@ export default function App() {
       host.current!,
       n,
       coop,
-      p,
+      profile,
       show,
       pause,
       (data, won) => {
+        const next = result(
+          profile,
+          n,
+          won,
+          data.score,
+          data.kills,
+          data.best,
+          data.star,
+        );
+        update(next);
+        if (won && n >= 0 && n + 1 < maps.length) {
+          start(n + 1, next);
+          return;
+        }
         show(data);
-        update(result(p, n, won, data.score, data.kills, data.best, data.star));
         go(won ? "Victoria" : "Derrota");
       },
     );
@@ -520,17 +533,8 @@ export default function App() {
                     Continuar
                   </button>
                 ) : (
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      start(
-                        page === "Victoria" && level < 49 ? level + 1 : level,
-                      )
-                    }
-                  >
-                    {page === "Victoria" && level < 49
-                      ? "Siguiente nivel"
-                      : "Volver a jugar"}
+                  <button className="primary" onClick={() => start(level)}>
+                    Volver a jugar
                   </button>
                 )}
                 <button onClick={stop}>Menú principal</button>

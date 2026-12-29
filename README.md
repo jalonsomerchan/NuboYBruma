@@ -17,7 +17,9 @@ Muévete con A/D o flechas y salta con W, ↑ o espacio. Baja con S o ↓. Mant�
 
 Un mando estándar usa palanca o cruceta, A para saltar, X o gatillo derecho para disparar y Start para pausar. Con un mando en cooperativo, el teclado o los botones táctiles controlan al primer personaje. Con dos mandos se asignan por orden de conexión. En Steam Deck usa la plantilla de mando estándar.
 
-Las pociones duran diez segundos. El escudo absorbe un golpe. La estrella de cada mapa vale 500 puntos. Busca un escudo escondido en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y del modo infinito.
+Al perder una vida reapareces en tu posición de salida con tres segundos de invulnerabilidad. Al completar un nivel, la campaña avanza automáticamente tras la celebración.
+
+Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida continúa. Las pociones duran diez segundos. El escudo absorbe un golpe. La estrella de cada mapa vale 500 puntos. Busca 100 puntos extra en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y del modo infinito.
 
 ## Contenido
 

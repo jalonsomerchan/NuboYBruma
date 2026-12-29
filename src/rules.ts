@@ -64,3 +64,10 @@ export const chainAt = (previous: number, elapsed: number) =>
 export const thaw = (ticks: number) => Math.max(0, ticks - 1);
 export const canTakeDamage = (lives: number, invulnerability: number) =>
   lives > 0 && invulnerability <= 0;
+
+export const respawnTicks = 3 * 60;
+export const playerStart = (slot: number) => ({ x: 55 + 65 * slot, y: 418 });
+export function rollPower(roll: number) {
+  const chance = 0.08;
+  return roll < chance ? Math.floor((roll / chance) * powers.length) : null;
+}

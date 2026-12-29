@@ -39,8 +39,12 @@ try {
       await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
     } else {
       await page.keyboard.down("Space");
+      await page.waitForTimeout(800);
+      assert.doesNotMatch(
+        await page.locator(".hud").innerText(),
+        /Doble|Turbo|SuperSalto|Explosión|Escudo/,
+      );
       await page.keyboard.down("KeyF");
-      await page.getByText(/Doble/).waitFor();
       await page.keyboard.up("Space");
       await page.waitForTimeout(3200);
       await page.keyboard.down("ArrowRight");
@@ -48,10 +52,9 @@ try {
       await page.waitForTimeout(710);
       await page.keyboard.up("ArrowRight");
       await page.keyboard.up("Space");
-      await page.getByText("Victoria").waitFor({ timeout: 8000 });
+      await page.getByText(/Nivel 2/).waitFor({ timeout: 10000 });
       await page.keyboard.up("KeyF");
-      await click("Siguiente nivel");
-      await page.getByText(/Nivel 2/).waitFor();
+      await page.locator("canvas").waitFor();
     }
     await page.waitForTimeout(500);
     await page.screenshot({ path: "/tmp/test-" + hasTouch + ".png" });
@@ -84,6 +87,24 @@ try {
             };
           }),
       );
+      // Cross the same ground hazard again while protected after respawning.
+      await page.reload();
+      await click("Jugar");
+      await page.getByText("5. Montaña de las tormentas").waitFor();
+      for (let i = 0; i < 4; i++)
+        await page.locator(".row button").first().click();
+      await click("3");
+      await click("Nivel 3");
+      const health = page.locator(".hud span").first();
+      await page.waitForTimeout(1000);
+      await page.keyboard.down("ArrowRight");
+      await health.filter({ hasText: /^\s*2\s*$/ }).waitFor();
+      await page.keyboard.up("ArrowRight");
+      await page.screenshot({ path: "/tmp/respawn.png" });
+      await page.keyboard.down("ArrowRight");
+      await page.waitForTimeout(1800);
+      await page.keyboard.up("ArrowRight");
+      assert.equal((await health.innerText()).trim(), "2");
       for (const [world, name] of [
         "Asta Real",
         "Don Canela",

@@ -15,6 +15,9 @@ import {
   chainAt,
   thaw,
   canTakeDamage,
+  playerStart,
+  respawnTicks,
+  rollPower,
 } from "./rules";
 import { tone } from "./audio";
 import type { Profile } from "./save";
@@ -134,9 +137,10 @@ export function launch(
         };
       };
       type Actor = ReturnType<typeof actor>;
-      const players = h.hp.map((_, i) =>
-        actor(55 + i * 65, 418, (p.hero + i) % 2, true),
-      );
+      const players = h.hp.map((_, i) => {
+        const { x, y } = playerStart(i);
+        return actor(x, y, (p.hero + i) % 2, true);
+      });
       const enemies: Actor[] = [];
       function spawn() {
         for (const { platform, kind } of map.enemies) {
@@ -207,7 +211,7 @@ export function launch(
       };
       const top = map.ledges.at(-2)!;
       drop(top.x + top.w / 2, top.y - 18, -1);
-      drop(map.ledges[0].x + 40, map.ledges[0].y - 18, Math.max(0, index) % 5);
+
       const near = (a: Actor, x: number, y: number, r: number) =>
         Math.abs(a.b.x - x) < r && Math.abs(a.b.y - 20 - y) < r;
       const kill = (a: Actor) => {
@@ -226,8 +230,9 @@ export function launch(
         h.score += points(h.combo) * (a.boss ? 10 : 1);
         if (Math.floor(h.score / 2500) > Math.floor(old / 2500))
           h.hp = h.hp.map((n) => (n ? n + 1 : 0));
-        if (h.kills % 3 === 0)
-          drop(Phaser.Math.Clamp(x, 45, 755), y - 16, (h.kills + h.wave) % 5);
+        const power = rollPower(Math.random());
+        if (power !== null && (endless || enemies.length > 0))
+          drop(Phaser.Math.Clamp(x, 45, 755), y - 16, power);
         const text = this.add
           .text(x, y - 20, "+" + points(h.combo) * (a.boss ? 10 : 1), {
             font: '20px "Lilita One"',
@@ -260,7 +265,8 @@ export function launch(
       }
       const harm = (a: Actor, i: number) => {
         if (!canTakeDamage(h.hp[i], a.inv)) return;
-        if (a.buff === 4) {
+        const shielded = a.buff === 4;
+        if (shielded) {
           a.time = 0;
           a.buff = -1;
         } else h.hp[i]--;
@@ -269,6 +275,25 @@ export function launch(
         burst(a.b.x, a.b.y - 20, 0xff6262);
         if (p.fx) this.cameras.main.shake(100, 0.004);
         if (!h.hp[i]) a.s.play(heroes[a.id] + "lose");
+        else if (!shielded) {
+          const { x, y } = playerStart(i);
+          a.b.reset(x, y);
+          Object.assign(a, {
+            prev: y,
+            dir: 1,
+            drop: 0,
+            run: 0,
+            push: 0,
+            cd: 0,
+            ground: false,
+            inv: respawnTicks,
+          });
+          a.s
+            .setPosition(x, y + 2)
+            .setFlipX(false)
+            .play(heroes[a.id] + "hurt");
+          burst(x, y - 20, 0x88ffff);
+        }
       };
       function move(a: Actor) {
         const { b } = a;
@@ -374,7 +399,9 @@ export function launch(
               drops.splice(drops.indexOf(d), 1);
             }
           if (x > 760 && y < 150 && !a.secret) {
-            drop(760, y - 20, 4);
+            h.score += 100;
+            burst(x, y - 20, 0xffdd44);
+            sound(980);
             a.secret = true;
           }
           if (map.hazards.some((v) => Math.abs(v - x) < 21) && y > 408)

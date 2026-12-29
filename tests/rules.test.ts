@@ -87,3 +87,17 @@ it("protects against consecutive hits and expires even after idle frames", () =>
   expect(canTakeDamage(2, -1)).toBe(true);
   expect(canTakeDamage(0, 0)).toBe(false);
 });
+import { playerStart, respawnTicks, rollPower } from "../src/rules";
+it("assigns independent starts and three seconds of protection", () => {
+  expect(playerStart(0)).toEqual({ x: 55, y: 418 });
+  expect(playerStart(1)).toEqual({ x: 120, y: 418 });
+  expect(respawnTicks).toBe(180);
+});
+it("awards potions on 8% of rolls, with equal chances for each kind", () => {
+  const rolls = Array.from({ length: 1000 }, (_, i) =>
+    rollPower((i + 0.5) / 1000),
+  );
+  expect(rolls.filter((r) => r === null)).toHaveLength(920);
+  for (let i = 0; i < 5; i++)
+    expect(rolls.filter((r) => r === i)).toHaveLength(16);
+});
