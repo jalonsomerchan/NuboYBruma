@@ -1,0 +1,26 @@
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  background: #061438;
+  color: white;
+  overflow: hidden;
+  font-family: Nunito;
+}
+#root {
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+main {
+  width: min(100vw, 177.7778dvh);
+  aspect-ratio: 16/9;
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  background: center/cover url(/cover.webp);
+}

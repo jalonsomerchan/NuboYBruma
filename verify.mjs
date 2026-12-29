@@ -1,0 +1,113 @@
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+import { preview } from "vite";
+const server = await preview({ preview: { host: "127.0.0.1", port: 4291 } });
+const browser = await chromium.launch();
+try {
+  for (const hasTouch of [false, true]) {
+    const context = await browser.newContext({
+      viewport: { width: 844, height: 390 },
+      hasTouch,
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.setDefaultTimeout(5000);
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await context.setOffline(true);
+    await page.reload();
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await click("Ajustes");
+    await click("Resolución · 800 × 450");
+    await click("Cerrar");
+    await page.reload();
+    await click("Ajustes");
+    await page.getByText("Resolución · 1200 × 675").waitFor();
+    await click("Cerrar");
+    await click(hasTouch ? "Cooperativo" : "Jugar");
+    await click("Bruma");
+    await click("Nivel 1");
+    await page.locator("canvas").waitFor();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator("canvas").getAttribute("width"), "1200");
+    if (hasTouch) {
+      const r = await page.locator(".touch button").nth(3).boundingBox();
+      await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    } else {
+      await page.keyboard.down("Space");
+      await page.keyboard.down("KeyF");
+      await page.getByText(/Doble/).waitFor();
+      await page.keyboard.up("Space");
+      await page.waitForTimeout(3200);
+      await page.keyboard.down("ArrowRight");
+      await page.keyboard.down("Space");
+      await page.waitForTimeout(710);
+      await page.keyboard.up("ArrowRight");
+      await page.keyboard.up("Space");
+      await page.getByText("Victoria").waitFor({ timeout: 8000 });
+      await page.keyboard.up("KeyF");
+      await click("Siguiente nivel");
+      await page.getByText(/Nivel 2/).waitFor();
+    }
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: "/tmp/test-" + hasTouch + ".png" });
+    await click("Pausa");
+    await click("Continuar");
+    await page.keyboard.press("Escape");
+    await click("Menú principal");
+    await click("Infinito");
+    await click("Empezar");
+    await page.getByText(/Oleada 1/).waitFor();
+    await page.waitForTimeout(500);
+    if (!hasTouch) {
+      // Unlock in the isolated Playwright context only to exercise every boss arena.
+      await page.evaluate(
+        async () =>
+          new Promise((resolve, reject) => {
+            const req = indexedDB.open("nuboybruma");
+            req.onsuccess = () => {
+              const tx = req.result.transaction("profile", "readwrite");
+              const store = tx.objectStore("profile"),
+                profile = store.get(1);
+              profile.onsuccess = () => {
+                if (profile.result.open !== 2) reject(new Error("unlock"));
+                store.put({ ...profile.result, open: 50 });
+              };
+              tx.oncomplete = () => {
+                req.result.close();
+                resolve(true);
+              };
+            };
+          }),
+      );
+      for (const [world, name] of [
+        "Asta Real",
+        "Don Canela",
+        "Geoda",
+        "Conde Umbral",
+        "Tempestad",
+      ].entries()) {
+        await page.reload();
+        await click("Jugar");
+        await page.getByText("5. Montaña de las tormentas").waitFor();
+        for (let i = world; i < 4; i++)
+          await page.locator(".row button").first().click();
+        await click(String((world + 1) * 10));
+        await click("Nivel " + (world + 1) * 10);
+        await page.getByText(new RegExp(name)).waitFor();
+        await page.waitForTimeout(1000);
+        await page.screenshot({ path: "/tmp/boss" + world + ".png" });
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log("Offline OK", hasTouch ? "touch" : "keyboard");
+    await context.close();
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
