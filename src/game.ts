@@ -387,9 +387,9 @@ export function launch(
         a.dir = dir || a.dir;
         a.b.setVelocityX(a.dir * snowballRollSpeed);
       };
-      const harm = (a: Actor, i: number, enemy = false) => {
-        if (enemy && riders.has(a)) return;
-        if (a.respawning || !canTakeDamage(h.hp[i], a.inv)) return;
+      const harm = (a: Actor, i: number) => {
+        if (a.respawning || !canTakeDamage(h.hp[i], a.inv, riders.has(a)))
+          return;
         dismount(a);
         h.hp[i]--;
         a.inv = respawnTicks;
@@ -543,14 +543,7 @@ export function launch(
               sound(275, 0.18, 780);
             }
             a.jumped = c.jump;
-            // Snowballs protect against enemies, but floor traps still matter.
-            if (
-              riders.has(a) &&
-              map.hazards.some((v, index) =>
-                spikeHit(tick, index, v - riding.b.x, riding.b.y),
-              )
-            )
-              harm(a, i);
+            // Riding protects against all damage, including floor spikes.
             if (riders.has(a) || a.respawning || c.jump) return;
           }
           b.setVelocityX(c.dir * moveSpeed(a.run, activePower(a.buffs, 0)));
@@ -923,7 +916,7 @@ export function launch(
           if (bad)
             players.forEach((a, i) => {
               if (h.hp[i] && !a.respawning && near(a, s.x, s.y, 20)) {
-                harm(a, i, true);
+                harm(a, i);
                 gone = true;
               }
             });
@@ -946,7 +939,7 @@ export function launch(
           if (contactDanger(a.boss, a.ice, a.ttl, a.roll))
             players.forEach((pl, i) => {
               if (near(pl, a.b.x, a.b.y - 20, a.boss ? 40 : 31))
-                harm(pl, i, true);
+                harm(pl, i);
             });
         h.left = enemies.length;
         const boss = enemies.find((a) => a.boss);

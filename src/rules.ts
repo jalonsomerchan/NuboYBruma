@@ -144,8 +144,11 @@ export function moveSpeed(run: number, boosted: boolean) {
 export const chainAt = (previous: number, elapsed: number) =>
   elapsed < 120 ? previous + 1 : 1;
 export const thaw = (ticks: number) => Math.max(0, ticks - 1);
-export const canTakeDamage = (lives: number, invulnerability: number) =>
-  lives > 0 && invulnerability <= 0;
+export const canTakeDamage = (
+  lives: number,
+  invulnerability: number,
+  riding = false,
+) => lives > 0 && invulnerability <= 0 && !riding;
 
 export const respawnTicks = 3 * 60;
 export const playerStart = (slot: number) => ({ x: 55 + 65 * slot, y: 418 });

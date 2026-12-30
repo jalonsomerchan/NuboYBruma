@@ -620,8 +620,8 @@ export default function App() {
                   lado o dispárale para ponerla a rodar. Si aterrizas encima, la
                   bola y tú saltáis. Al cruzarte con una bola rodando, te
                   arrastra; salta para salir. Las bolas rebotan tres veces.
-                  Salta los pinchos cuando veas «!» y esquiva las ráfagas de
-                  fuego.
+                  Sobre una bola no te dañan ni los enemigos ni los pinchos.
+                  Salta los pinchos cuando veas «!» si vas a pie.
                 </p>
                 <p className="power-help">
                   {powers.map((power, id) => (

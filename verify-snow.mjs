@@ -181,6 +181,60 @@ try {
     return { partial: true, refreshed: true, thawed: true, hp: window.hud.hp };
   });
   console.log("partial snow", partial);
+  await launch(2);
+  const spikes = await page.evaluate(async () => {
+    const { pl, enemies, keys, ticks, check, reset, isolate, fire } =
+      window.fixture();
+    const { maps } = await import("/src/maps.ts");
+    const hazard = maps[2].hazards[0], ball = enemies[0];
+    // Exhaust spawn immunity before creating a rolling snowball.
+    for (let i = 0; i < 5; i++) {
+      isolate(ball);
+      reset(ball, 700, 138);
+      reset(pl, 100, 420);
+      await ticks(30);
+    }
+    for (let i = 0; i < 3; i++) {
+      isolate(ball);
+      await fire(ball);
+    }
+    check(Math.abs(ball.velocity.x) > 500, "snowball did not roll");
+    let vx = ball.velocity.x;
+    reset(ball, hazard - Math.sign(vx) * 90, 420);
+    ball.setVelocityX(vx);
+    reset(pl, hazard - Math.sign(vx) * 35, 420);
+    await ticks(9);
+    check(!pl.allowGravity && Math.abs(pl.x - ball.x) < 3, "not riding");
+    const hp = window.hud.hp[0];
+    // Remain in the trap's hitbox for a complete spike cycle. This forces
+    // contact during the dangerous phase regardless of the initial clock.
+    for (let i = 0; i < 211; i++) {
+      isolate(ball);
+      vx = ball.velocity.x;
+      reset(ball, hazard, 420);
+      ball.setVelocityX(vx);
+      await ticks(1);
+      check(!pl.allowGravity && Math.abs(pl.x - ball.x) < 3, "spikes dismounted rider");
+      check(window.hud.hp[0] === hp, "spikes hurt rider");
+    }
+    keys.add("Space");
+    await ticks(2);
+    keys.delete("Space");
+    check(pl.allowGravity, "rider could not jump off");
+    // Prevent remounting and verify that walking over the same spikes
+    // after exit immunity expires still costs a heart.
+    for (let i = 0; i < 250 && window.hud.hp[0] === hp; i++) {
+      isolate(ball);
+      vx = ball.velocity.x;
+      reset(ball, 700, 138);
+      ball.setVelocityX(vx);
+      reset(pl, hazard, 420);
+      await ticks(1);
+    }
+    check(window.hud.hp[0] === hp - 1, "spikes harmless after dismount");
+    return { ridingHp: hp, walkingHp: window.hud.hp[0] };
+  });
+  console.log("snowball spike protection", spikes);
   await launch(9);
   const boss = await page.evaluate(async () => {
     const {
