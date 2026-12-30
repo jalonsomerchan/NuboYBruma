@@ -147,7 +147,10 @@ export default function App() {
     game.current?.destroy(true);
     keys.clear();
     gatePads();
-    if(n<0){profile={...profile,survivalArena:stageMap(n)};update(profile);}
+    if (n < 0) {
+      profile = { ...profile, survivalArena: stageMap(n) };
+      update(profile);
+    }
     select(n);
     show(blank);
     go("Juego");
@@ -181,9 +184,9 @@ export default function App() {
   useMenu(page, pause, resume, stop);
   const menu = (two: boolean, infinite = false) => {
     pair(two);
-    const arena=stageMap(p.survivalArena);
+    const arena = stageMap(p.survivalArena);
     select(infinite ? survivalStage(arena) : p.open - 1);
-    view(maps[infinite?arena:p.open - 1].world);
+    view(maps[infinite ? arena : p.open - 1].world);
     go(infinite ? "Supervivencia" : "Campaña");
   };
   const touch = (code: string, icon: React.ReactNode) => (
@@ -193,9 +196,19 @@ export default function App() {
         keys.add(code);
       }}
       tabIndex={-1}
-      aria-label={({KeyA:"Izquierda",KeyD:"Derecha",KeyS:"Bajar",KeyW:"Saltar",KeyF:"Disparar"} as Record<string,string>)[code]}
+      aria-label={
+        (
+          {
+            KeyA: "Izquierda",
+            KeyD: "Derecha",
+            KeyS: "Bajar",
+            KeyW: "Saltar",
+            KeyF: "Disparar",
+          } as Record<string, string>
+        )[code]
+      }
       onLostPointerCapture={() => keys.delete(code)}
-      onPointerCancel={()=>keys.delete(code)}
+      onPointerCancel={() => keys.delete(code)}
     >
       {icon}
     </button>
@@ -203,7 +216,7 @@ export default function App() {
   const scores = page === "Récords",
     campaign = page === "Campaña",
     infinite = page === "Supervivencia",
-    arenaMode=infinite || scores && survivalRecords;
+    arenaMode = infinite || (scores && survivalRecords);
   return (
     <main
       className={playing ? "playing" : ""}
@@ -233,17 +246,26 @@ export default function App() {
           </nav>
           <header>
             <button
-              title="Sonido" aria-label="Sonido" aria-pressed={p.sound}
+              title="Sonido"
+              aria-label="Sonido"
+              aria-pressed={p.sound}
               onClick={() => update({ ...p, sound: !p.sound })}
             >
               {p.sound ? <Volume2 /> : <VolumeX />}
             </button>
-            <button title="Ajustes" aria-label="Ajustes" onClick={() => go("Ajustes")}>
+            <button
+              title="Ajustes"
+              aria-label="Ajustes"
+              onClick={() => go("Ajustes")}
+            >
               <Settings />
             </button>
             {document.fullscreenEnabled && (
               <button
-                title="Pantalla completa" aria-label={full?"Salir de pantalla completa":"Pantalla completa"}
+                title="Pantalla completa"
+                aria-label={
+                  full ? "Salir de pantalla completa" : "Pantalla completa"
+                }
                 onClick={async () => {
                   try {
                     if (full) await document.exitFullscreen();
@@ -276,12 +298,16 @@ export default function App() {
               Controles
             </button>
           </footer>
-          <small className="menu-hints">Flechas / cruceta · Enter / A · Esc / B</small>
+          <small className="menu-hints">
+            Flechas / cruceta · Enter / A · Esc / B
+          </small>
         </>
       ) : page === "Juego" ? (
         <>
           <div className="hud">
-            {level < 0 ? "Oleada " + h.wave + " · P" + (stageMap(level)+1) : "Nivel " + (level + 1)}
+            {level < 0
+              ? "Oleada " + h.wave + " · P" + (stageMap(level) + 1)
+              : "Nivel " + (level + 1)}
             {h.hp.map((n, i) => (
               <span key={i}>
                 <Heart fill={i ? "#68eeff" : "#ff5164"} /> {n}
@@ -294,7 +320,12 @@ export default function App() {
               {h.left}
             </span>{" "}
             {h.boss}
-            <button title="Pausa" aria-label="Pausa" tabIndex={-1} onClick={pause}>
+            <button
+              title="Pausa"
+              aria-label="Pausa"
+              tabIndex={-1}
+              onClick={pause}
+            >
               <Pause />
             </button>
           </div>
@@ -308,7 +339,8 @@ export default function App() {
                 >
                   <i style={{ backgroundColor: powers[id].css }} />
                   {coop ? (player === 0 ? "J1 " : "J2 ") : ""}
-                  {powers[id].name} · {remaining<0?"Hasta perder un corazón":remaining+"s"}
+                  {powers[id].name} ·{" "}
+                  {remaining < 0 ? "Hasta perder un corazón" : remaining + "s"}
                 </div>
               ))}
             </div>
@@ -338,10 +370,16 @@ export default function App() {
               : {}
           }
         >
-          <section role="dialog" aria-modal="true" aria-label={page} className={arenaMode?"survival-panel":""}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={page}
+            className={arenaMode ? "survival-panel" : ""}
+          >
             <button
               className="close"
-              title="Cerrar" aria-label="Cerrar"
+              title="Cerrar"
+              aria-label="Cerrar"
               onClick={page === "Pausa" ? resume : stop}
             >
               <X />
@@ -355,46 +393,124 @@ export default function App() {
                     ? "Oleada " + h.wave
                     : page}
             </h1>
-            {scores && <div className="row"><button className={!survivalRecords?"chosen":""} onClick={()=>{setSurvivalRecords(false);select(worldLevels[world][0]);}}>Campaña</button><button className={survivalRecords?"chosen":""} onClick={()=>{setSurvivalRecords(true);select(survivalStage(worldLevels[world][0]));}}>Supervivencia</button></div>}
+            {scores && (
+              <div className="row">
+                <button
+                  className={!survivalRecords ? "chosen" : ""}
+                  onClick={() => {
+                    setSurvivalRecords(false);
+                    select(worldLevels[world][0]);
+                  }}
+                >
+                  Campaña
+                </button>
+                <button
+                  className={survivalRecords ? "chosen" : ""}
+                  onClick={() => {
+                    setSurvivalRecords(true);
+                    select(survivalStage(worldLevels[world][0]));
+                  }}
+                >
+                  Supervivencia
+                </button>
+              </div>
+            )}
             {(campaign || scores || infinite) && (
               <>
                 <div className="row">
                   <button
-                    title="Mundo anterior" aria-label="Mundo anterior"
+                    title="Mundo anterior"
+                    aria-label="Mundo anterior"
                     data-world="previous"
                     disabled={!world}
                     onClick={() => {
                       view(world - 1);
-                      select(arenaMode?survivalStage(worldLevels[world-1][0]):worldLevels[world-1][0]);
+                      select(
+                        arenaMode
+                          ? survivalStage(worldLevels[world - 1][0])
+                          : worldLevels[world - 1][0],
+                      );
                     }}
                   >
                     <ChevronLeft />
                   </button>
                   {world + 1}. {worlds[world]}
                   <button
-                    title="Mundo siguiente" aria-label="Mundo siguiente"
+                    title="Mundo siguiente"
+                    aria-label="Mundo siguiente"
                     data-world="next"
                     disabled={world === worlds.length - 1}
                     onClick={() => {
                       view(world + 1);
-                      select(arenaMode?survivalStage(worldLevels[world+1][0]):worldLevels[world+1][0]);
+                      select(
+                        arenaMode
+                          ? survivalStage(worldLevels[world + 1][0])
+                          : worldLevels[world + 1][0],
+                      );
                     }}
                   >
                     <ChevronRight />
                   </button>
                 </div>
-                <div className={"levels"+(arenaMode?" arena-grid":"")}>
+                <div className={"levels" + (arenaMode ? " arena-grid" : "")}>
                   {worldLevels[world].map((n) => (
                     <button
                       key={n}
-                      className={(arenaMode?"arena-card ":"") + ((arenaMode?survivalStage(n):n) === level ? "chosen" : "")}
-                      aria-label={arenaMode?"Pantalla "+(n+1):"Seleccionar nivel "+(n+1)}
-                      aria-pressed={(arenaMode?survivalStage(n):n)===level}
-                      data-arena={arenaMode?n:undefined}
+                      className={
+                        (arenaMode ? "arena-card " : "") +
+                        ((arenaMode ? survivalStage(n) : n) === level
+                          ? "chosen"
+                          : "")
+                      }
+                      aria-label={
+                        arenaMode
+                          ? "Pantalla " + (n + 1)
+                          : "Seleccionar nivel " + (n + 1)
+                      }
+                      aria-pressed={
+                        (arenaMode ? survivalStage(n) : n) === level
+                      }
+                      data-arena={arenaMode ? n : undefined}
                       disabled={!scores && !infinite && n >= p.open}
-                      onClick={() => select(arenaMode?survivalStage(n):n)}
+                      onClick={() => select(arenaMode ? survivalStage(n) : n)}
                     >
-                      {arenaMode? <><svg viewBox="0 0 800 450" style={{backgroundImage:"url(/bg"+maps[n].world+".webp)"}} aria-hidden="true">{maps[n].ledges.map((l,i)=><rect key={i} x={l.x} y={l.y} width={l.w} height={18} rx={4} fill="#e1fbff"/>)}{maps[n].hazards.map((x,i)=><path key={i} d={`M${x-10} 420 L${x} 395 L${x+10} 420Z`} fill="#ff656a"/>)}</svg><b>{n+1}</b></>:<>{!scores && n >= p.open ? <Lock /> : n + 1}{p.stars.includes(n) && <Star fill="gold" />}</>}
+                      {arenaMode ? (
+                        <>
+                          <svg
+                            viewBox="0 0 800 450"
+                            style={{
+                              backgroundImage:
+                                "url(/bg" + maps[n].world + ".webp)",
+                            }}
+                            aria-hidden="true"
+                          >
+                            {maps[n].ledges.map((l, i) => (
+                              <rect
+                                key={i}
+                                x={l.x}
+                                y={l.y}
+                                width={l.w}
+                                height={18}
+                                rx={4}
+                                fill="#e1fbff"
+                              />
+                            ))}
+                            {maps[n].hazards.map((x, i) => (
+                              <path
+                                key={i}
+                                d={`M${x - 10} 420 L${x} 395 L${x + 10} 420Z`}
+                                fill="#ff656a"
+                              />
+                            ))}
+                          </svg>
+                          <b>{n + 1}</b>
+                        </>
+                      ) : (
+                        <>
+                          {!scores && n >= p.open ? <Lock /> : n + 1}
+                          {p.stars.includes(n) && <Star fill="gold" />}
+                        </>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -403,13 +519,19 @@ export default function App() {
             {scores && (
               <>
                 <p>
-                  {level < 0 ? "Pantalla " + (stageMap(level)+1) : "Nivel " + (level + 1)} ·{" "}
+                  {level < 0
+                    ? "Pantalla " + (stageMap(level) + 1)
+                    : "Nivel " + (level + 1)}{" "}
+                  ·{" "}
                   {p.scores[level]
                     ?.map((s, i) => "#" + (i + 1) + " " + s)
                     .join("   ") || "Sin partidas"}
                 </p>
                 <small>
-                  {level<0 && p.survivalWaves[level] ? "Oleada máxima "+p.survivalWaves[level]+" · " : ""}{p.games} partidas · {p.kills} bajas · Combo ×{p.combo} · ★{" "}
+                  {level < 0 && p.survivalWaves[level]
+                    ? "Oleada máxima " + p.survivalWaves[level] + " · "
+                    : ""}
+                  {p.games} partidas · {p.kills} bajas · Combo ×{p.combo} · ★{" "}
                   {p.stars.length}/{maps.length}
                 </small>
               </>
@@ -420,7 +542,9 @@ export default function App() {
                   {heroes.map((name, i) => (
                     <button
                       key={i}
-                      className={p.hero === i ? "chosen" : ""} aria-label={name} aria-pressed={p.hero===i}
+                      className={p.hero === i ? "chosen" : ""}
+                      aria-label={name}
+                      aria-pressed={p.hero === i}
                       onClick={() => update({ ...p, hero: i })}
                     >
                       <span
@@ -444,7 +568,9 @@ export default function App() {
                   onClick={() => start(level)}
                 >
                   <Play fill="currentColor" />
-                  {infinite ? "Empezar · Pantalla "+(stageMap(level)+1) : "Nivel " + (level + 1)}
+                  {infinite
+                    ? "Empezar · Pantalla " + (stageMap(level) + 1)
+                    : "Nivel " + (level + 1)}
                 </button>
               </>
             )}
@@ -492,7 +618,8 @@ export default function App() {
                 <p>
                   Congela a cada rival. Empuja la bola desde un lado o dispárale
                   para ponerla a rodar. Si aterrizas encima, la bola y tú
-                  saltáis. Al cruzarte con una bola rodando, te arrastra; salta para salir. Las bolas rebotan tres veces. Salta los pinchos
+                  saltáis. Al cruzarte con una bola rodando, te arrastra; salta
+                  para salir. Las bolas rebotan tres veces. Salta los pinchos
                   cuando veas «!» y esquiva las ráfagas de fuego.
                 </p>
                 <small>Las pociones duran hasta perder un corazón.</small>
@@ -531,7 +658,17 @@ export default function App() {
                     Volver a jugar
                   </button>
                 )}
-                {level<0 && page!=="Pausa" && <button onClick={()=>{game.current?.destroy(true);game.current=null;menu(false,true);}}>Cambiar pantalla</button>}
+                {level < 0 && page !== "Pausa" && (
+                  <button
+                    onClick={() => {
+                      game.current?.destroy(true);
+                      game.current = null;
+                      menu(false, true);
+                    }}
+                  >
+                    Cambiar pantalla
+                  </button>
+                )}
                 <button onClick={stop}>Menú principal</button>
               </>
             )}

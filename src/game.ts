@@ -1,8 +1,11 @@
+import { chooseTravel, mobility } from "./navigation";
 import { drawTerrain } from "./terrain";
 import {
   spikeHit,
   wallImpact,
   snowballContact,
+  rollingBallContact,
+  rideReentryTicks,
   snowballRollSpeed,
   snowballJumpSpeed,
   stompJumpSpeed,
@@ -34,7 +37,6 @@ import {
   jumpSpeed,
   moveSpeed,
   emptyPowers,
-  tickPowers,
   collectPower,
   activePower,
   type PowerId,
@@ -71,7 +73,7 @@ export function launch(
 ) {
   const endless = index < 0,
     mapIndex = stageMap(index),
-    map=maps[mapIndex],
+    map = maps[mapIndex],
     q = p.quality;
   const h = { ...blank, hp: coop ? [3, 3] : [3] };
   const sound = (f: number, d?: number, t?: number) => {
@@ -151,6 +153,13 @@ export function launch(
           respawning: false,
           moveDir: 0,
           framePrevY: y,
+          framePrevX: x,
+          prevX: x,
+          rideLock: 0,
+          rideExitGrace: 0,
+          navTicks: 0,
+          navVx: 0,
+          navCd: 35 + Math.floor(x % 70),
           frameVy: 0,
           drop: 0,
           prev: y,
@@ -177,12 +186,19 @@ export function launch(
         return actor(x, y, (p.hero + i) % 2, true);
       });
       const enemies: Actor[] = [];
-      if(endless) {
-        for(const {x,y,kind} of waveSpawns(map,1,players.map(a=>a.b)))enemies.push(actor(x,y,kind));
-      } else for (const { platform, kind } of map.enemies) {
-        const l = map.ledges[platform];
-        enemies.push(actor(l.x + l.w / 2, l.y, kind));
-      }
+      const riders = new Map<Actor, Actor>();
+      if (endless) {
+        for (const { x, y, kind } of waveSpawns(
+          map,
+          1,
+          players.map((a) => a.b),
+        ))
+          enemies.push(actor(x, y, kind));
+      } else
+        for (const { platform, kind } of map.enemies) {
+          const l = map.ledges[platform];
+          enemies.push(actor(l.x + l.w / 2, l.y, kind));
+        }
       const pool = this.add.group(),
         drops: { s: Phaser.GameObjects.Image; id: PowerId | -1 }[] = [];
       const shots: {
@@ -266,9 +282,45 @@ export function launch(
 
       const near = (a: Actor, x: number, y: number, r: number) =>
         Math.abs(a.b.x - x) < r && Math.abs(a.b.y - 20 - y) < r;
+      const syncRider = (pl: Actor, ball: Actor) => {
+        const { x, y } = ball.b;
+        const offset =
+          [...riders.keys()].filter((r) => riders.get(r) === ball).indexOf(pl) *
+          10;
+        pl.b.position.x = Phaser.Math.Clamp(x - ball.dir * offset, 16, 784);
+        pl.b.position.y = y - ball.size + 10;
+        pl.b.setVelocity(0, 0);
+        pl.dir = ball.dir;
+        pl.prev = pl.b.y;
+        pl.prevX = pl.b.x;
+        pl.ground = false;
+        pl.s.setPosition(pl.b.x, pl.b.y + 2).setFlipX(pl.dir < 0);
+      };
+      const dismount = (pl: Actor, jump = false, carryVelocity = false) => {
+        const ball = riders.get(pl);
+        if (!ball) return;
+        riders.delete(pl);
+        pl.rideLock = rideReentryTicks;
+        pl.rideExitGrace = 3;
+        pl.b.setAllowGravity(true);
+        pl.b.setVelocityX(carryVelocity ? ball.dir * 140 : 0);
+        pl.b.setVelocityY(jump ? -jumpSpeed : Math.min(0, ball.b.velocity.y));
+        pl.ground = false;
+      };
+      const mount = (pl: Actor, ball: Actor) => {
+        riders.set(pl, ball);
+        pl.b.setAllowGravity(false);
+        syncRider(pl, ball);
+        pl.s.play(heroes[pl.id] + "push", true);
+      };
       const kill = (a: Actor) => {
         if (!a.s.active) return;
         const { x, y } = a.b;
+        for (const [pl, ball] of riders)
+          if (ball === a) {
+            syncRider(pl, ball);
+            dismount(pl);
+          }
         a.s.destroy();
         a.b.destroy();
         a.coat.destroy();
@@ -311,6 +363,8 @@ export function launch(
         sound(670);
         if (a.ice === roster[a.id][2]) {
           a.ttl = 360;
+          a.navTicks = 0;
+          a.drop = 0;
           a.s.setAngle(0).setAlpha(1);
           a.b.setVelocity(0, 0);
         }
@@ -320,8 +374,10 @@ export function launch(
         a.dir = dir || a.dir;
         a.b.setVelocityX(a.dir * snowballRollSpeed);
       };
-      const harm = (a: Actor, i: number) => {
+      const harm = (a: Actor, i: number, enemy = false) => {
+        if (enemy && (riders.has(a) || a.rideExitGrace > 0)) return;
         if (a.respawning || !canTakeDamage(h.hp[i], a.inv)) return;
+        dismount(a);
         h.hp[i]--;
         a.inv = respawnTicks;
         a.respawning = true;
@@ -373,6 +429,10 @@ export function launch(
             Object.assign(a, {
               prev: y,
               framePrevY: y,
+              framePrevX: x,
+              prevX: x,
+              rideLock: 0,
+              rideExitGrace: 0,
               frameVy: 0,
               dir: 1,
               drop: 0,
@@ -396,6 +456,7 @@ export function launch(
       function move(a: Actor) {
         const { b } = a;
         const radius = a.roll || a.ttl ? a.size / 2 : 16;
+        a.framePrevX = a.prevX;
         a.framePrevY = a.prev;
         a.frameVy = b.velocity.y;
         b.position.x = Phaser.Math.Clamp(b.x, radius, 800 - radius);
@@ -418,6 +479,7 @@ export function launch(
           b.setVelocityY(0);
         }
         a.prev = b.y;
+        a.prevX = b.x;
         a.s
           .setPosition(b.x, b.y + 2)
           .setDisplaySize(a.size, a.size)
@@ -447,20 +509,39 @@ export function launch(
         const pads = gameplayPads();
         players.forEach((a, i) => {
           if (!h.hp[i] || a.respawning) return;
-          move(a);
+          const riding = riders.get(a);
+          if (!riding) move(a);
+          else syncRider(a, riding);
           const { b, s } = a,
             { x, y } = b;
           const c = input(
             i ? new Set() : keys,
             pads[coop && pads.length < 2 ? i - 1 : i],
           );
-          tickPowers(a.buffs);
+          a.rideLock = Math.max(0, a.rideLock - 1);
+          a.rideExitGrace = Math.max(0, a.rideExitGrace - 1);
           a.inv = Math.max(0, a.inv - 1);
           a.cd--;
           a.push--;
           if (c.dir) a.dir = c.dir;
           a.moveDir = c.dir;
           a.run = c.dir ? a.run + 1 : 0;
+          if (riding) {
+            if (c.jump && !a.jumped) {
+              dismount(a, true, true);
+              sound(275, 0.18, 780);
+            }
+            a.jumped = c.jump;
+            // Snowballs protect against enemies, but floor traps still matter.
+            if (
+              riders.has(a) &&
+              map.hazards.some((v, index) =>
+                spikeHit(tick, index, v - riding.b.x, riding.b.y),
+              )
+            )
+              harm(a, i);
+            if (riders.has(a) || a.respawning || c.jump) return;
+          }
           b.setVelocityX(c.dir * moveSpeed(a.run, activePower(a.buffs, 0)));
           if (c.down && a.ground && y < 420) a.drop = 10;
           if (c.jump && !a.jumped && a.ground) {
@@ -564,8 +645,8 @@ export function launch(
           }
           if (a.ttl || a.roll) {
             for (const [i, pl] of players.entries()) {
-              if (!h.hp[i] || pl.respawning) continue;
-              const contact = snowballContact({
+              if (!h.hp[i] || pl.respawning || riders.has(pl)) continue;
+              const ballContact = {
                 playerX: pl.b.x,
                 playerY: pl.b.y,
                 playerPrevY: pl.framePrevY,
@@ -575,7 +656,10 @@ export function launch(
                 ballY: y,
                 ballPrevY: a.framePrevY,
                 ballSize: a.size,
-              });
+                playerPrevX: pl.framePrevX,
+                ballPrevX: a.framePrevX,
+              };
+              const contact = snowballContact(ballContact);
               if (contact === "stomp") {
                 // Both move upward; the player rebounds faster than the ball
                 // so the two cannot continuously trigger contact each tick.
@@ -595,9 +679,12 @@ export function launch(
               if (contact === "push" && !a.roll) {
                 rollBall(a, pl.moveDir);
                 pl.push = 14;
+                pl.rideLock = 12;
                 sound(185);
                 break;
               }
+              if (a.roll && !pl.rideLock && rollingBallContact(ballContact))
+                mount(pl, a);
             }
           }
           if (a.roll) {
@@ -625,6 +712,9 @@ export function launch(
                 kill(other);
               }
             if (a.s.active && impact === "break") kill(a);
+            else if (a.s.active)
+              for (const [pl, ball] of riders)
+                if (ball === a) syncRider(pl, ball);
             continue;
           }
           if (a.ttl) {
@@ -655,17 +745,45 @@ export function launch(
                   x + a.dir * 14 >= l.x &&
                   x + a.dir * 14 <= l.x + l.w,
               );
-            if ((a.ground && edge()) || x <= 16 || x >= 784) a.dir *= -1;
+            const profile = mobility(pattern, a.boss);
+            if (a.navCd > 0) a.navCd--;
+            if (a.navTicks && (a.ground || --a.navTicks <= 0)) a.navTicks = 0;
+            if (profile && a.ground && !a.navTicks && a.navCd <= 0) {
+              const plan = chooseTravel(
+                map.ledges,
+                b,
+                target.b,
+                profile,
+                map.world >= 5 ? 83 : 0,
+              );
+              a.navCd = plan ? profile.interval : 22;
+              if (plan) {
+                a.navTicks = plan.ticks + 8;
+                a.navVx = plan.vx;
+                a.drop = plan.drop;
+                a.ground = false;
+                b.setVelocityY(plan.vy);
+                if (plan.vx) a.dir = Math.sign(plan.vx);
+              }
+            }
+            if (!a.navTicks && ((a.ground && edge()) || x <= 16 || x >= 784))
+              a.dir *= -1;
             if (
               (pattern === "jump" || pattern === "hop" || a.boss) &&
               phase === 12 &&
-              a.ground
+              a.ground &&
+              !a.navTicks
             )
               b.setVelocityY(pattern === "hop" ? -320 : -540);
 
-            if (pattern === "charge" && phase === 40)
+            if (!a.navTicks && pattern === "charge" && phase === 40)
               a.dir = Math.sign(dx) || 1;
-            if (pattern === "vault" && phase === 42 && a.ground) {
+            if (
+              !a.navTicks &&
+              pattern === "vault" &&
+              phase === 42 &&
+              a.ground
+            ) {
               a.dir = Math.sign(dx) || 1;
               b.setVelocityY(-555);
             }
@@ -692,12 +810,15 @@ export function launch(
                   (phase >= 91 && phase < 112))) ||
               (pattern === "slide" && phase < 55) ||
               (pattern === "charge" && phase > 40 && phase < 95);
+            if (a.navTicks && a.navVx) a.dir = Math.sign(a.navVx);
             b.setVelocityX(
-              (pattern === "sniper" && phase < 52 ? 0 : speed) *
-                a.dir *
-                (dash ? 3 : 1) *
-                Math.min(2, 1 + h.wave * 0.035) *
-                (1 - (0.55 * a.ice) / max),
+              a.navTicks
+                ? a.navVx
+                : (pattern === "sniper" && phase < 52 ? 0 : speed) *
+                    a.dir *
+                    (dash ? 3 : 1) *
+                    Math.min(2, 1 + h.wave * 0.035) *
+                    (1 - (0.55 * a.ice) / max),
             );
             if (a.boss || pattern === "shoot" || id >= expansionStart) {
               a.mark
@@ -736,7 +857,9 @@ export function launch(
             }
             if (flying)
               b.setVelocityY(
-                Math.sin(tick / (id === 3 ? 15 : 32)) * 55 - gravity / 60,
+                Phaser.Math.Clamp((target.b.y - 36 - y) * 1.5, -85, 85) +
+                  Math.sin(tick / (id === 3 ? 15 : 32)) * 28 -
+                  gravity / 60,
               );
             s.setAlpha(pattern === "phase" && phase < 70 ? 0.43 : 1).setAngle(
               Math.sin(tick / (4 + id)) * ((id % 3) + 1) * 3,
@@ -747,16 +870,15 @@ export function launch(
               .setPosition(x, y - 21)
               .setAlpha((0.85 * a.ice) / max);
           }
-          players.forEach((pl, i) => {
-            if (
-              !h.hp[i] ||
-              pl.respawning ||
-              !near(pl, x, y - 20, a.boss ? 40 : 31)
-            )
-              return;
-            if (!a.ttl && !a.roll) harm(pl, i);
-          });
         }
+        // Resolve enemy hits after all rolling balls have processed riders for
+        // this tick; otherwise enemy array order could hurt a just-boarded hero.
+        for (const a of enemies)
+          if (!a.ttl && !a.roll)
+            players.forEach((pl, i) => {
+              if (near(pl, a.b.x, a.b.y - 20, a.boss ? 40 : 31))
+                harm(pl, i, true);
+            });
         for (let j = shots.length - 1; j >= 0; j--) {
           const { s, motion, bad, force } = shots[j];
           const expired = advanceShot(motion);
@@ -773,7 +895,7 @@ export function launch(
           if (bad)
             players.forEach((a, i) => {
               if (h.hp[i] && !a.respawning && near(a, s.x, s.y, 20)) {
-                harm(a, i);
+                harm(a, i, true);
                 gone = true;
               }
             });
@@ -801,7 +923,7 @@ export function launch(
             .map((id) => ({
               id,
               player,
-              remaining: Math.ceil(a.buffs[id] / 60),
+              remaining: -1,
             })),
         );
         if (tick % 5 === 1 || !h.left) hud({ ...h, hp: [...h.hp] });

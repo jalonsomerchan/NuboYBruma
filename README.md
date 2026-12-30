@@ -9,7 +9,7 @@ Con Node 24, ejecuta `npm ci` y `npm run dev`. Para generar la versión estátic
 - `npm test` comprueba física, controles, hielo, daño, combos, mapas y guardado.
 - `npm run lint` ejecuta Oxlint.
 - `npx playwright install chromium` prepara el navegador de pruebas.
-- `npm run test:browser` compila y ejecuta la prueba sin conexión. Usa perfiles temporales, completa el primer nivel, verifica el desbloqueo y abre las quince arenas de jefe con una partida de prueba. También abre cooperativo con emulación táctil e infinito.
+- `npm run test:browser` compila y ejecuta la prueba sin conexión. Usa perfiles temporales, completa el primer nivel, verifica el desbloqueo y abre las quince arenas de jefe con una partida de prueba. También abre cooperativo con emulación táctil e supervivencia.
 
 ## Cómo jugar
 
@@ -21,9 +21,9 @@ Un mando estándar usa palanca o cruceta, A para saltar, X o gatillo derecho par
 
 Al perder una vida, el espíritu del héroe asciende y desaparece. Si quedan vidas, reapareces en tu posición de salida con tres segundos de invulnerabilidad. Al completar un nivel, la campaña avanza automáticamente tras la celebración.
 
-Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida continúa. Las tres pociones duran diez segundos y pueden combinarse: roja (velocidad), azul (dos impactos de congelación por disparo) y amarilla (mayor alcance). Sin pociones, el movimiento es más lento y los disparos recorren una parábola corta. Al perder una vida se pierden sus efectos. La estrella de cada mapa vale 500 puntos. Busca 100 puntos extra en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y del modo infinito.
+Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida continúa. Las tres pociones duran diez segundos y pueden combinarse: roja (velocidad), azul (dos impactos de congelación por disparo) y amarilla (mayor alcance). Sin pociones, el movimiento es más lento y los disparos recorren una parábola corta. Al perder una vida se pierden sus efectos. La estrella de cada mapa vale 500 puntos. Busca 100 puntos extra en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y del modo supervivencia.
 
-En Infinito, cada nueva oleada aparece a un mínimo de 150 píxeles de tu posición en el campo lógico. Desaparecen los proyectiles rivales anteriores y tienes al menos 1,5 segundos de invulnerabilidad.
+En Supervivencia, cada nueva oleada aparece a un mínimo de 150 píxeles de tu posición en el campo lógico. Desaparecen los proyectiles rivales anteriores y tienes al menos 1,5 segundos de invulnerabilidad.
 
 ## Campaña
 

@@ -80,8 +80,8 @@ try {
     await click("Continuar");
     await page.keyboard.press("Escape");
     await click("Menú principal");
-    await click("Infinito");
-    await click("Empezar");
+    await click("Supervivencia");
+    await click("Empezar · Pantalla 1");
     await page.getByText(/Oleada 1/).waitFor();
     await page.waitForTimeout(500);
     if (!hasTouch) {
@@ -120,7 +120,7 @@ try {
       await page.getByText("5. Montaña de las tormentas").waitFor();
       for (let i = 0; i < 4; i++)
         await page.locator(".row button").first().click();
-      await click("3");
+      await click("Seleccionar nivel 3");
       await click("Nivel 3");
       const health = page.locator(".hud span").first();
       // A crossing can now be harmless. Turn around and try again after the trap cycles.
@@ -191,7 +191,7 @@ try {
           await page.locator(".levels button").count(),
           world < 5 ? 10 : 5,
         );
-        await click(String(n));
+        await click("Seleccionar nivel " + n);
         await click("Nivel " + n);
         await page.getByText(new RegExp(name)).waitFor();
         await page.waitForTimeout(1000);

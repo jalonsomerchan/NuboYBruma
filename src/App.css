@@ -378,10 +378,50 @@ button:focus-visible {
     right: 8%;
   }
 }
-.survival-panel {width:78cqw;max-height:96%;overflow:auto;overscroll-behavior:contain}
-.arena-grid {grid-template-columns:repeat(5,minmax(0,1fr));gap:.6cqw;width:100%}
-.arena-card {display:flex;flex-direction:column;position:relative;padding:.26cqw!important;min-width:0!important;height:auto!important;gap:.2cqw;overflow:hidden}
-.arena-card svg {width:100%;height:auto;inset:auto;aspect-ratio:16/9;background-size:cover;background-position:center;border-radius:.34cqw}
-.arena-card b {font-size:1.55cqw}
-.arena-card.chosen {border-color:#ffe16c;background:#164477}
-.menu-hints {position:absolute;bottom:2%;left:0;right:0;text-align:center;color:#d3edff;pointer-events:none;font-size:1.2cqw}
+.survival-panel {
+  width: 78cqw;
+  max-height: 96%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.arena-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.6cqw;
+  width: 100%;
+}
+.arena-card {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  padding: 0.26cqw !important;
+  min-width: 0 !important;
+  height: auto !important;
+  gap: 0.2cqw;
+  overflow: hidden;
+}
+.arena-card svg {
+  width: 100%;
+  height: auto;
+  inset: auto;
+  aspect-ratio: 16/9;
+  background-size: cover;
+  background-position: center;
+  border-radius: 0.34cqw;
+}
+.arena-card b {
+  font-size: 1.55cqw;
+}
+.arena-card.chosen {
+  border-color: #ffe16c;
+  background: #164477;
+}
+.menu-hints {
+  position: absolute;
+  bottom: 2%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #d3edff;
+  pointer-events: none;
+  font-size: 1.2cqw;
+}

@@ -10,16 +10,19 @@ export function waveSpawns(
   wave: number,
   players: Point[],
 ) {
-  const roster=[...foes.map((_,i)=>i),...(map.world>=5?elite.map((_,i)=>expansionStart+i):[])];
+  const roster = [
+    ...foes.map((_, i) => i),
+    ...(map.world >= 5 ? elite.map((_, i) => expansionStart + i) : []),
+  ];
   const requests = map.enemies.map(({ platform, kind }) => ({
     platform,
-    kind:roster[(kind+wave-1)%roster.length],
+    kind: roster[(kind + wave - 1) % roster.length],
     offset: 0.5,
   }));
   for (let i = 1; i < Math.min(10, wave); i++) {
     requests.push({
       platform: i % (map.ledges.length - 1),
-      kind:roster[(i+wave)%roster.length],
+      kind: roster[(i + wave) % roster.length],
       offset: 0.25,
     });
   }
