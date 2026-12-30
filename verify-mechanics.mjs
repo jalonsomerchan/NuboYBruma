@@ -35,7 +35,7 @@ try {
   const info = await page.evaluate(async () => {
     const stage = window.__game.scene.getScene("stage");
     const bodies = Array.from(stage.physics.world.bodies);
-    const [pl, enemy, enemy2] = bodies;
+    const [pl, enemy, enemy2, enemy3] = bodies;
     const keys = window.__keys;
     const ticks = (n) =>
       new Promise((resolve, reject) => {
@@ -129,6 +129,7 @@ try {
       pl,
       enemy,
       enemy2,
+      enemy3,
       keys,
       ticks,
       reset,
@@ -155,8 +156,16 @@ try {
   });
   console.log("push", push);
   const movingBounce = await page.evaluate(async () => {
-    const { pl, enemy, ticks, reset, check } = window.__testParts;
-    reset(pl, enemy.x + (enemy.velocity.x * 6) / 60, enemy.y - 46 - 20, 200);
+    const { pl, enemy, enemy2, enemy3, ticks, reset, check } =
+      window.__testParts;
+    reset(enemy2, 45, 138);
+    reset(enemy3, 755, 138);
+    enemy2.setAllowGravity(false);
+    enemy3.setAllowGravity(false);
+    const vx = enemy.velocity.x;
+    reset(enemy, 400, 420);
+    enemy.setVelocityX(vx);
+    reset(pl, 400 + (vx * 6) / 60, 420 - 46 - 20, 200);
     for (let i = 0; i < 12; i++) {
       await ticks(1);
       if (enemy.velocity.y < -200 && pl.velocity.y < -350)
@@ -166,16 +175,93 @@ try {
   });
   console.log("moving ball stomp", movingBounce);
 
-  const death = await page.evaluate(async () => {
-    const { stage, pl, enemy2, ticks, reset, check, sprite } =
+  const ride = await page.evaluate(async () => {
+    const { pl, enemy, enemy2, enemy3, keys, ticks, reset, check } =
       window.__testParts;
-    await ticks(110);
+    // Keep an unrelated opponent and the final enemy away until explicitly needed.
+    reset(enemy2, 45, 138);
+    reset(enemy3, 755, 138);
+    enemy2.setAllowGravity(false);
+    enemy3.setAllowGravity(false);
+    // The ball crosses a stationary hero without pressing a movement key.
+    let vx = enemy.velocity.x;
+    reset(enemy, 400, 420);
+    enemy.setVelocityX(vx);
+    reset(pl, 400 + Math.sign(vx) * 55, 420);
+    await ticks(12);
+    check(
+      !pl.allowGravity && Math.abs(pl.x - enemy.x) < 3,
+      "rolling ball did not carry stationary player",
+    );
+    const start = pl.x;
+    await ticks(8);
+    check(
+      Math.abs(pl.x - start) > 40 && Math.abs(pl.x - enemy.x) < 3,
+      "rider did not follow moving ball",
+    );
+    // Make an enemy intersect the rider above the ball without being collected by the ball.
+    reset(enemy2, pl.x, pl.y - 20);
+    const hp = window.__hud.hp[0];
+    await ticks(6);
+    check(window.__hud.hp[0] === hp, "rider suffered enemy damage");
+    reset(enemy2, 45, 138);
+    keys.add("Space");
+    await ticks(2);
+    keys.delete("Space");
+    check(
+      pl.allowGravity && pl.velocity.y < -300,
+      "jump did not dismount rider",
+    );
+    await ticks(22);
+    vx = enemy.velocity.x;
+    reset(enemy, 400, 420);
+    enemy.setVelocityX(vx);
+    reset(pl, 400 + Math.sign(vx) * 52, 420);
+    await ticks(9);
+    check(!pl.allowGravity, "rider could not remount after cooldown");
+    for (let i = 0; i < 4 && enemy.enable; i++) {
+      const direction = Math.sign(enemy.velocity.x);
+      reset(enemy, direction > 0 ? 777 : 23, 420);
+      enemy.setVelocityX(direction * 620);
+      await ticks(1);
+    }
+    check(pl.allowGravity, "destroyed ball left rider attached");
+    enemy2.setAllowGravity(true);
+    enemy3.setAllowGravity(true);
+    return { start, hp, detached: pl.allowGravity };
+  });
+  console.log("ride and dismount", ride);
+
+  const death = await page.evaluate(async () => {
+    const { stage, pl, enemy2, enemy3, ticks, reset, check, sprite } =
+      window.__testParts;
+    enemy2.setAllowGravity(false);
+    enemy3.setAllowGravity(false);
+    reset(pl, 400, 420);
+    for (let i = 0; i < 4; i++) {
+      reset(enemy2, 45, 138);
+      reset(enemy3, 755, 138);
+      await ticks(48);
+    }
+    enemy2.setAllowGravity(true);
+    enemy3.setAllowGravity(true);
     if (!Array.from(stage.physics.world.bodies).includes(enemy2))
       throw Error("second enemy removed");
     reset(pl, 400, 420);
+    reset(enemy2, 700, 420);
+    await ticks(1);
     reset(enemy2, 400, 420);
     await ticks(5);
-    check(window.__hud.hp[0] === 2, "life not lost");
+    check(
+      window.__hud.hp[0] === 2,
+      "life not lost " +
+        JSON.stringify({
+          hud: window.__hud,
+          p: { x: pl.x, y: pl.y, gravity: pl.allowGravity },
+          e: { x: enemy2.x, y: enemy2.y },
+          sprite: sprite().visible,
+        }),
+    );
     check(!sprite().visible, "dead player still visible");
     const ghost = stage.children.list.find(
       (s) => s.type === "Sprite" && s.texture.key === "Nubo" && s.depth === 9,
@@ -278,6 +364,23 @@ try {
         "potion not active " + id,
       );
       if (id === 0) {
+        enemy2.setAllowGravity(false);
+        enemy3.setAllowGravity(false);
+        reset(enemy2, 45, 138);
+        reset(enemy3, 755, 138);
+        // Keep the hero on the floor, beyond enemy reach, for longer than the old duration.
+        reset(pl, 400, 420);
+        for (let j = 0; j < 11; j++) {
+          reset(enemy2, 45, 138);
+          reset(enemy3, 755, 138);
+          await ticks(60);
+        }
+        check(
+          window.__hud.power.some((p) => p.id === id),
+          "power expired without losing a heart",
+        );
+        enemy2.setAllowGravity(true);
+        enemy3.setAllowGravity(true);
         keys.add("KeyD");
         await ticks(2);
         keys.delete("KeyD");
@@ -285,9 +388,12 @@ try {
       }
       if (id === 1) {
         // Third enemy is a two-hit penguin; one boosted shot must freeze it.
-        reset(pl, 340, 232);
-        reset(enemy3, 400, 232);
-        await ticks(2);
+        reset(pl, 340, 225);
+        reset(enemy3, 400, 225);
+        await ticks(9);
+        keys.add("KeyD");
+        await ticks(1);
+        keys.delete("KeyD");
         keys.add("KeyF");
         await ticks(1);
         keys.delete("KeyF");
@@ -320,6 +426,9 @@ try {
         reset(pl, 100, 420);
         reset(enemy2, 640, 326);
         reset(enemy3, 400, 232);
+        keys.add("KeyD");
+        await ticks(1);
+        keys.delete("KeyD");
         keys.add("KeyF");
         await ticks(1);
         keys.delete("KeyF");
@@ -339,6 +448,83 @@ try {
     }, id);
     console.log("potion", id, potion);
   }
+  // Observe unmodified AI, first pursuing a player below its initial platform,
+  // then pursuing a player above. Verify actual physics landings rather than predictions.
+  await page.evaluate(async () => {
+    window.__game.destroy(true);
+    window.__keys.clear();
+    const { launch, keys } = await import("/src/game.ts");
+    const { initial } = await import("/src/save.ts");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    window.__hud = null;
+    window.__game = launch(
+      host,
+      0,
+      false,
+      { ...initial, quality: 1, sound: false, fx: false },
+      (h) => (window.__hud = h),
+      () => {},
+    );
+    window.__keys = keys;
+  });
+  await page.waitForFunction(() => window.__hud?.left === 3);
+  const navigation = await page.evaluate(async () => {
+    const stage = window.__game.scene.getScene("stage");
+    const [pl, mobile, guard] = Array.from(stage.physics.world.bodies);
+    const { maps } = await import("/src/maps.ts");
+    const ledges = maps[0].ledges;
+    const initialY = mobile.y;
+    const guardY = guard.y;
+    const seen = new Set(),
+      guardSeen = new Set();
+    function observe(n) {
+      return new Promise((resolve, reject) => {
+        const step = () => {
+          if (
+            Math.abs(mobile.velocity.y) < 1 &&
+            ledges.some(
+              (l) =>
+                l.y === mobile.y && mobile.x >= l.x && mobile.x <= l.x + l.w,
+            )
+          )
+            seen.add(mobile.y);
+          if (Math.abs(guard.velocity.y) < 1) guardSeen.add(guard.y);
+          if (!--n) {
+            clearTimeout(timer);
+            stage.physics.world.off("worldstep", step);
+            resolve();
+          }
+        };
+        const timer = setTimeout(() => {
+          stage.physics.world.off("worldstep", step);
+          reject(Error("navigation world stopped"));
+        }, 10000);
+        stage.physics.world.on("worldstep", step);
+      });
+    }
+    pl.reset(400, 420);
+    await observe(150);
+    if (![...seen].some((y) => y > initialY))
+      throw Error("mobile foe never descended " + JSON.stringify([...seen]));
+    if ([...guardSeen].some((y) => y !== guardY))
+      throw Error("ground guard left its platform");
+    const downward = [...seen];
+    seen.clear();
+    pl.reset(140, 320);
+    await observe(220);
+    if (![...seen].some((y) => y < 420))
+      throw Error("mobile foe never climbed " + JSON.stringify([...seen]));
+    return {
+      initialY,
+      guardY,
+      downward,
+      upward: [...seen],
+      guardSeen: [...guardSeen],
+    };
+  });
+  console.log("navigation", navigation);
+
   if (errors.length) throw Error(errors.join("\n"));
   console.log("New mechanics OK");
 } finally {
