@@ -331,7 +331,7 @@ export default function App() {
           </div>
           {h.power.length > 0 && (
             <div className="power-hud" aria-label="Potenciadores activos">
-              {h.power.map(({ id, player, remaining }) => (
+              {h.power.map(({ id, player }) => (
                 <div
                   className="power-badge"
                   key={player + "-" + id}
@@ -339,8 +339,7 @@ export default function App() {
                 >
                   <i style={{ backgroundColor: powers[id].css }} />
                   {coop ? (player === 0 ? "J1 " : "J2 ") : ""}
-                  {powers[id].name} ·{" "}
-                  {remaining < 0 ? "Hasta perder un corazón" : remaining + "s"}
+                  {powers[id].name}
                 </div>
               ))}
             </div>
@@ -616,13 +615,14 @@ export default function App() {
                   Dispara con F, Z o X. Pausa con Esc o Start.
                 </p>
                 <p>
-                  Congela a cada rival. Empuja la bola desde un lado o dispárale
-                  para ponerla a rodar. Si aterrizas encima, la bola y tú
-                  saltáis. Al cruzarte con una bola rodando, te arrastra; salta
-                  para salir. Las bolas rebotan tres veces. Salta los pinchos
-                  cuando veas «!» y esquiva las ráfagas de fuego.
+                  Congela a los rivales antes de que se derrita la nieve. Los
+                  jefes pierden vida con cada impacto. Empuja la bola desde un
+                  lado o dispárale para ponerla a rodar. Si aterrizas encima, la
+                  bola y tú saltáis. Al cruzarte con una bola rodando, te
+                  arrastra; salta para salir. Las bolas rebotan tres veces.
+                  Salta los pinchos cuando veas «!» y esquiva las ráfagas de
+                  fuego.
                 </p>
-                <small>Las pociones duran hasta perder un corazón.</small>
                 <p className="power-help">
                   {powers.map((power, id) => (
                     <span key={power.key} style={{ color: power.css }}>

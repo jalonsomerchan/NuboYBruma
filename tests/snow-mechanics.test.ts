@@ -156,3 +156,49 @@ it("detects fast lateral rolling contact including a stationary player, but not 
     true,
   );
 });
+
+it("partial snow stops contact damage and refreshes two seconds from the last hit", async () => {
+  const { snowImpact, tickPartialSnow, partialSnowTicks, contactDanger } =
+    await import("../src/rules");
+  let state = snowImpact(0, 1);
+  expect(state).toEqual({ ice: 1, partialTicks: 120, ttl: 0 });
+  expect(contactDanger(false, state.ice, state.ttl, false)).toBe(false);
+  for (let i = 0; i < 100; i++)
+    Object.assign(state, tickPartialSnow(state.ice, state.partialTicks));
+  expect(state.partialTicks).toBe(20);
+  state = snowImpact(state.ice, 1);
+  expect(state.ice).toBe(2);
+  expect(state.partialTicks).toBe(partialSnowTicks);
+  for (let i = 0; i < 119; i++)
+    Object.assign(state, tickPartialSnow(state.ice, state.partialTicks));
+  expect(state.ice).toBe(2);
+  Object.assign(state, tickPartialSnow(state.ice, state.partialTicks));
+  expect(state.ice).toBe(0);
+  expect(contactDanger(false, state.ice, 0, false)).toBe(true);
+  expect(snowImpact(2, 1)).toEqual({ ice: 3, partialTicks: 0, ttl: 360 });
+  expect(snowImpact(1, 1, 2).ttl).toBe(360);
+});
+it("every boss loses HP without snow status, remains dangerous, and dies on the last hit", async () => {
+  const { bossImpact, isBoss, contactDanger } = await import("../src/rules");
+  for (const [id, boss] of roster.entries())
+    if (isBoss(id)) {
+      let current = 0;
+      while (current < boss[2]) {
+        const impact = bossImpact(current, id, 2);
+        expect(impact.damage).toBe(Math.min(current + 2, boss[2]));
+        expect(impact.defeated).toBe(impact.damage === boss[2]);
+        current = impact.damage;
+        expect(contactDanger(true, 0, 0, false)).toBe(true);
+      }
+    }
+});
+it("gives half a second of immunity on exit without shortening an existing protection", async () => {
+  const { exitInvulnerability, rideExitInvulnerabilityTicks, canTakeDamage } =
+    await import("../src/rules");
+  expect(rideExitInvulnerabilityTicks).toBe(30);
+  expect(exitInvulnerability(0)).toBe(30);
+  expect(exitInvulnerability(99)).toBe(99);
+  for (let remaining = 30; remaining > 0; remaining--)
+    expect(canTakeDamage(3, remaining)).toBe(false);
+  expect(canTakeDamage(3, 0)).toBe(true);
+});

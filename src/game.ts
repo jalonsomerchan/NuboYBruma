@@ -31,7 +31,11 @@ import {
   powers,
   input,
   landing,
-  freeze,
+  snowImpact,
+  tickPartialSnow,
+  bossImpact,
+  contactDanger,
+  exitInvulnerability,
   points,
   gravity,
   jumpSpeed,
@@ -144,6 +148,9 @@ export function launch(
           ground: false,
           dir: 1,
           ice: 0,
+          partialTicks: 0,
+          damage: 0,
+          damageFlash: 0,
           ttl: 0,
           roll: false,
           bounces: 0,
@@ -156,7 +163,6 @@ export function launch(
           framePrevX: x,
           prevX: x,
           rideLock: 0,
-          rideExitGrace: 0,
           navTicks: 0,
           navVx: 0,
           navCd: 35 + Math.floor(x % 70),
@@ -301,7 +307,7 @@ export function launch(
         if (!ball) return;
         riders.delete(pl);
         pl.rideLock = rideReentryTicks;
-        pl.rideExitGrace = 3;
+        pl.inv = exitInvulnerability(pl.inv);
         pl.b.setAllowGravity(true);
         pl.b.setVelocityX(carryVelocity ? ball.dir * 140 : 0);
         pl.b.setVelocityY(jump ? -jumpSpeed : Math.min(0, ball.b.velocity.y));
@@ -357,17 +363,24 @@ export function launch(
         burst(x, y - 20, 0xffdb43);
       };
       function hit(a: Actor, force = 1) {
-        if (a.roll || a.ttl) return;
-        a.ice = freeze(a.ice, a.id, force);
+        if (!a.s.active || a.roll || a.ttl) return;
         burst(a.b.x, a.b.y - 18);
         sound(670);
-        if (a.ice === roster[a.id][2]) {
-          a.ttl = 360;
-          a.navTicks = 0;
-          a.drop = 0;
-          a.s.setAngle(0).setAlpha(1);
-          a.b.setVelocity(0, 0);
+        // Bosses have HP, never snow buildup or immobilisation.
+        if (a.boss) {
+          const damage = bossImpact(a.damage, a.id, force);
+          a.damage = damage.damage;
+          a.damageFlash = 9;
+          if (damage.defeated) kill(a);
+          return;
         }
+        Object.assign(a, snowImpact(a.ice, a.id, force));
+        a.navTicks = 0;
+        a.drop = 0;
+        a.s.setAngle(0).setAlpha(1);
+        a.b.setVelocity(0, 0);
+        // A partly iced flying enemy remains suspended; a completed ball falls.
+        a.b.setAllowGravity(a.ttl > 0);
       }
       const rollBall = (a: Actor, dir: number) => {
         a.roll = true;
@@ -375,7 +388,7 @@ export function launch(
         a.b.setVelocityX(a.dir * snowballRollSpeed);
       };
       const harm = (a: Actor, i: number, enemy = false) => {
-        if (enemy && (riders.has(a) || a.rideExitGrace > 0)) return;
+        if (enemy && riders.has(a)) return;
         if (a.respawning || !canTakeDamage(h.hp[i], a.inv)) return;
         dismount(a);
         h.hp[i]--;
@@ -432,7 +445,6 @@ export function launch(
               framePrevX: x,
               prevX: x,
               rideLock: 0,
-              rideExitGrace: 0,
               frameVy: 0,
               dir: 1,
               drop: 0,
@@ -519,7 +531,6 @@ export function launch(
             pads[coop && pads.length < 2 ? i - 1 : i],
           );
           a.rideLock = Math.max(0, a.rideLock - 1);
-          a.rideExitGrace = Math.max(0, a.rideExitGrace - 1);
           a.inv = Math.max(0, a.inv - 1);
           a.cd--;
           a.push--;
@@ -608,6 +619,10 @@ export function launch(
         bg.x = 410 - players[0].b.x / 40;
         for (const a of [...enemies]) {
           if (!a.s.active) continue;
+          if (a.partialTicks) {
+            Object.assign(a, tickPartialSnow(a.ice, a.partialTicks));
+            if (!a.partialTicks) a.b.setAllowGravity(true);
+          }
           move(a);
           const { b, s, id } = a,
             { x, y } = b,
@@ -629,19 +644,29 @@ export function launch(
                 ? 156 - map.world * 3
                 : 172 - (id % 4) * 10
               : Math.max(100, 190 - h.wave * 4 - id * 3);
-          const phase = (++a.clock - a.windup) % period;
+          const phase =
+            ((a.partialTicks ? a.clock : ++a.clock) - a.windup) % period;
           const flying =
             pattern === "fly" || pattern === "phase" || pattern === "pulse";
           const appearance = skin(id, a.clock);
 
           a.mark.setVisible(false);
-          if (a.ice > 0 && !a.ttl) {
+          if (a.damageFlash > 0) a.damageFlash--;
+          if (a.boss) {
+            s.setTint(a.damageFlash > 0 ? 0xffb3b3 : 0xffffff);
+          }
+          if ((a.ice > 0 && !a.ttl) || a.boss) {
             effects
               .fillStyle(0x051948)
               .fillRoundedRect(x - 19, y - a.size - 5, 38, 6, 3);
             effects
-              .fillStyle(0x6efaff)
-              .fillRect(x - 17, y - a.size - 3, (34 * a.ice) / max, 2);
+              .fillStyle(a.boss ? 0xff6262 : 0x6efaff)
+              .fillRect(
+                x - 17,
+                y - a.size - 3,
+                (34 * (a.boss ? max - a.damage : a.ice)) / max,
+                2,
+              );
           }
           if (a.ttl || a.roll) {
             for (const [i, pl] of players.entries()) {
@@ -705,7 +730,7 @@ export function launch(
             for (const other of [...enemies])
               if (other !== a && near(other, x, y - 20, 42)) {
                 if (other.boss && !other.ttl) {
-                  for (let j = 0; j < 5; j++) hit(other);
+                  hit(other, 5);
                   kill(a);
                   break;
                 }
@@ -733,6 +758,18 @@ export function launch(
               b.setVelocityX(0);
               a.coat.setVisible(false);
             }
+          } else if (a.partialTicks) {
+            // Frozen in place, no attacks or animation; flash before thaw.
+            b.setVelocity(0, 0);
+            b.setAllowGravity(false);
+            s.setAlpha(1).setAngle(0);
+            a.coat
+              .setVisible(true)
+              .setPosition(x, y - 21)
+              .setAlpha(
+                Math.max(0.38, (0.85 * a.ice) / max) *
+                  (a.partialTicks < 30 && tick % 10 < 5 ? 0.55 : 1),
+              );
           } else {
             if (flying) {
               if (y < 95) b.position.y = 95;
@@ -817,8 +854,7 @@ export function launch(
                 : (pattern === "sniper" && phase < 52 ? 0 : speed) *
                     a.dir *
                     (dash ? 3 : 1) *
-                    Math.min(2, 1 + h.wave * 0.035) *
-                    (1 - (0.55 * a.ice) / max),
+                    Math.min(2, 1 + h.wave * 0.035),
             );
             if (a.boss || pattern === "shoot" || id >= expansionStart) {
               a.mark
@@ -871,14 +907,6 @@ export function launch(
               .setAlpha((0.85 * a.ice) / max);
           }
         }
-        // Resolve enemy hits after all rolling balls have processed riders for
-        // this tick; otherwise enemy array order could hurt a just-boarded hero.
-        for (const a of enemies)
-          if (!a.ttl && !a.roll)
-            players.forEach((pl, i) => {
-              if (near(pl, a.b.x, a.b.y - 20, a.boss ? 40 : 31))
-                harm(pl, i, true);
-            });
         for (let j = shots.length - 1; j >= 0; j--) {
           const { s, motion, bad, force } = shots[j];
           const expired = advanceShot(motion);
@@ -912,10 +940,18 @@ export function launch(
             shots.splice(j, 1);
           }
         }
+        // Resolve enemy hits after rolling balls and snow impacts; the same tick
+        // can freeze an enemy harmless or board a rolling ball before contact.
+        for (const a of enemies)
+          if (contactDanger(a.boss, a.ice, a.ttl, a.roll))
+            players.forEach((pl, i) => {
+              if (near(pl, a.b.x, a.b.y - 20, a.boss ? 40 : 31))
+                harm(pl, i, true);
+            });
         h.left = enemies.length;
         const boss = enemies.find((a) => a.boss);
         h.boss = boss
-          ? roster[boss.id][0] + " " + (roster[boss.id][2] - boss.ice)
+          ? roster[boss.id][0] + " " + (roster[boss.id][2] - boss.damage)
           : "";
         h.power = players.flatMap((a, player) =>
           ([0, 1, 2] as const)
