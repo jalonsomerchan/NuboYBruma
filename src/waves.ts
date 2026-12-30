@@ -1,5 +1,5 @@
 import type { maps } from "./maps";
-import { foes } from "./rules";
+import { foes, elite, expansionStart } from "./rules";
 
 type Point = { x: number; y: number };
 export const waveGraceTicks = 90;
@@ -10,15 +10,19 @@ export function waveSpawns(
   wave: number,
   players: Point[],
 ) {
+  const roster = [
+    ...foes.map((_, i) => i),
+    ...(map.world >= 5 ? elite.map((_, i) => expansionStart + i) : []),
+  ];
   const requests = map.enemies.map(({ platform, kind }) => ({
     platform,
-    kind: (kind + wave - 1) % foes.length,
+    kind: roster[(kind + wave - 1) % roster.length],
     offset: 0.5,
   }));
   for (let i = 1; i < Math.min(10, wave); i++) {
     requests.push({
       platform: i % (map.ledges.length - 1),
-      kind: (i + wave) % foes.length,
+      kind: roster[(i + wave) % roster.length],
       offset: 0.25,
     });
   }

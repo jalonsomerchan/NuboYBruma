@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { keys } from "./game";
+import { connectedPads } from "./controller";
 
 const directions = ["up", "down", "left", "right"] as const;
 type Direction = (typeof directions)[number];
@@ -21,8 +22,9 @@ const bindings: Record<string, Command> = {
   KeyQ: "previous",
   KeyE: "next",
 };
-function readPad(pad: Gamepad): Command | undefined {
-  const pressed = (i: number) => pad.buttons[i]?.pressed;
+export function readPad(pad: Gamepad): Command | undefined {
+  const pressed = (i: number) =>
+    pad.buttons[i]?.pressed || (pad.buttons[i]?.value || 0) > 0.5;
   if (pressed(9)) return "start";
   if (pressed(1)) return "back";
   if (pressed(0)) return "confirm";
@@ -43,8 +45,33 @@ function readPad(pad: Gamepad): Command | undefined {
 const buttons = () =>
   Array.from(
     document.querySelectorAll<HTMLButtonElement>("main button:enabled"),
-  ).filter((b) => b.offsetWidth);
-const focus = (b?: HTMLButtonElement) => b?.focus({ preventScroll: true });
+  ).filter(
+    (b) =>
+      b.tabIndex >= 0 &&
+      b.getClientRects().length > 0 &&
+      !b.closest("[hidden],[inert]") &&
+      getComputedStyle(b).visibility !== "hidden",
+  );
+const focus = (b?: HTMLButtonElement) => {
+  b?.focus({ preventScroll: true });
+  b?.scrollIntoView({ block: "nearest", inline: "nearest" });
+};
+const driving = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "KeyF",
+  "KeyZ",
+  "KeyX",
+  "Space",
+  "Enter",
+  "NumpadEnter",
+]);
 function move(
   list: HTMLButtonElement[],
   active: HTMLButtonElement,
@@ -92,6 +119,7 @@ export function useMenu(
   stop: () => void,
 ) {
   const home = useRef(0);
+  const keyboardDown = useRef(new Set<string>());
   const held = useRef(
     new Map<number, { command: Command; repeatAt: number }>(),
   );
@@ -101,13 +129,28 @@ export function useMenu(
     function preferred(list: HTMLButtonElement[]) {
       return (
         (page === "Inicio" ? list[home.current] : undefined) ??
+        (page === "Supervivencia" || page === "Récords"
+          ? list.find((b) => b.matches(".levels .chosen"))
+          : undefined) ??
         list.find((b) => b.matches(".primary")) ??
         list.find((b) => b.matches(".chosen")) ??
         list.find((b) => !b.matches(".close")) ??
         list[0]
       );
     }
-    if (!playing) focus(preferred(buttons()));
+    held.current.clear();
+    for (const pad of connectedPads()) {
+      const command = readPad(pad);
+      if (command)
+        held.current.set(pad.index, {
+          command,
+          repeatAt: performance.now() + 365,
+        });
+    }
+    if (!playing) {
+      root.dataset.navigating = "true";
+      focus(preferred(buttons()));
+    } else (document.activeElement as HTMLElement | null)?.blur();
     function remember(e: Event) {
       if (page !== "Inicio") return;
       const index = buttons().indexOf(
@@ -160,10 +203,14 @@ export function useMenu(
       move(list, active, c);
     }
     function press(e: KeyboardEvent) {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      const repeated = e.repeat || keyboardDown.current.has(e.code);
+      keyboardDown.current.add(e.code);
       if (playing && e.code !== "Escape") {
-        e.preventDefault();
-        keys.add(e.code);
+        if (driving.has(e.code)) {
+          e.preventDefault();
+          if (!repeated) keys.add(e.code);
+        } else if (e.code === "Tab") e.preventDefault();
         return;
       }
       if (e.code === "Tab") {
@@ -171,20 +218,31 @@ export function useMenu(
         root.dataset.navigating = "true";
         const list = buttons(),
           i = list.indexOf(document.activeElement as HTMLButtonElement);
-        focus(list[(i + (e.shiftKey ? -1 : 1) + list.length) % list.length]);
+        if (list.length)
+          focus(
+            list[
+              i < 0
+                ? e.shiftKey
+                  ? list.length - 1
+                  : 0
+                : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length
+            ],
+          );
         return;
       }
       const command = bindings[e.code];
       if (!command) return;
       e.preventDefault();
-      if (!e.repeat || directions.some((d) => d === command)) run(command);
+      if (!repeated || directions.some((d) => d === command)) run(command);
     }
     let frame = 0;
     function poll(now: number) {
-      if (document.hasFocus()) {
-        const pads = navigator.getGamepads?.() ?? [];
+      if (document.hasFocus() && !document.hidden) {
+        const pads = connectedPads();
+        let pending: Command | undefined;
         for (const index of held.current.keys())
-          if (!pads[index]) held.current.delete(index);
+          if (!pads.some((pad) => pad.index === index))
+            held.current.delete(index);
         for (const pad of pads) {
           if (!pad) continue;
           const command = readPad(pad);
@@ -203,31 +261,43 @@ export function useMenu(
             command,
             repeatAt: now + (first ? 365 : 135),
           });
-          if (!playing || command === "start") {
-            run(command);
-            break;
-          }
+          if (
+            !pending &&
+            (!playing || command === "start" || command === "back")
+          )
+            pending = command;
         }
+        if (pending) run(pending);
       }
       frame = requestAnimationFrame(poll);
     }
     frame = requestAnimationFrame(poll);
-    const release = (e: KeyboardEvent) => keys.delete(e.code);
+    const release = (e: KeyboardEvent) => {
+      keys.delete(e.code);
+      keyboardDown.current.delete(e.code);
+    };
     const blur = () => {
+      keys.clear();
+      keyboardDown.current.clear();
       if (playing) pause();
+    };
+    const visibility = () => {
+      if (document.hidden) blur();
     };
     const pointer = () => delete root.dataset.navigating;
     root.addEventListener("click", remember, true);
     root.addEventListener("pointerdown", pointer);
     window.addEventListener("blur", blur);
-    window.addEventListener("keydown", press);
+    window.addEventListener("keydown", press, true);
+    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("keyup", release);
     return () => {
       cancelAnimationFrame(frame);
       root.removeEventListener("click", remember, true);
       root.removeEventListener("pointerdown", pointer);
       window.removeEventListener("blur", blur);
-      window.removeEventListener("keydown", press);
+      window.removeEventListener("keydown", press, true);
+      document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("keyup", release);
     };
   }, [page, pause, resume, stop]);

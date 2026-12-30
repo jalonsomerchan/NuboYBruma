@@ -9,21 +9,21 @@ Con Node 24, ejecuta `npm ci` y `npm run dev`. Para generar la versión estátic
 - `npm test` comprueba física, controles, hielo, daño, combos, mapas y guardado.
 - `npm run lint` ejecuta Oxlint.
 - `npx playwright install chromium` prepara el navegador de pruebas.
-- `npm run test:browser` compila y ejecuta la prueba sin conexión. Usa perfiles temporales, completa el primer nivel, verifica el desbloqueo y abre las quince arenas de jefe con una partida de prueba. También abre cooperativo con emulación táctil e infinito.
+- `npm run test:browser` compila y ejecuta la prueba sin conexión. Usa perfiles temporales, completa el primer nivel, verifica el desbloqueo y abre las quince arenas de jefe con una partida de prueba. También abre cooperativo con emulación táctil y supervivencia.
 
 ## Cómo jugar
 
 En los menús, usa flechas o WASD, cruceta o palanca izquierda. Confirma con Enter, espacio o A y vuelve con Esc, Retroceso o B. Cambia de mundo con Q/E o LB/RB. Tab y Mayús + Tab recorren las opciones disponibles. Esc o Start abren y cierran la pausa.
 
-Muévete con A/D o flechas y salta con W, ↑ o espacio. Baja con S o ↓. Mantén F, Z o X para lanzar nieve. Empuja de lado o dispara a un rival completamente congelado para hacerlo rodar. Al aterrizar sobre una bola, esta salta y tú rebotas por encima; funciona también con una bola que ya rueda. El hielo se rompe al cabo de seis segundos. Encadena bajas en menos de dos segundos. Las bolas rebotan tres veces y se rompen al cuarto choque contra una pared. Los disparos rivales son llamaradas con estela. Los pinchos del suelo avisan con una exclamación y una luz ámbar antes de salir. Solo hacen daño al estar completamente levantados, cuando la luz está roja.
+Muévete con A/D o flechas y salta con W, ↑ o espacio. Baja con S o ↓. Mantén F, Z o X para lanzar nieve. Empuja de lado o dispara a un rival completamente congelado para hacerlo rodar. Al aterrizar sobre una bola, esta salta y tú rebotas por encima; funciona también con una bola que ya rueda. Si cruzas una bola en movimiento, te arrastra y te protege de enemigos y proyectiles; salta para separarte. Los pinchos siguen siendo peligrosos. Los enemigos terrestres recorren plataformas y buscan saltos o descensos según su tipo. El hielo se rompe al cabo de seis segundos. Encadena bajas en menos de dos segundos. Las bolas rebotan tres veces y se rompen al cuarto choque contra una pared. Los disparos rivales son llamaradas con estela. Los pinchos del suelo avisan con una exclamación y una luz ámbar antes de salir. Solo hacen daño al estar completamente levantados, cuando la luz está roja.
 
 Un mando estándar usa palanca o cruceta, A para saltar, X o gatillo derecho para disparar y Start para pausar. Con un mando en cooperativo, el teclado o los botones táctiles controlan al primer personaje. Con dos mandos se asignan por orden de conexión. En Steam Deck usa la plantilla de mando estándar.
 
 Al perder una vida, el espíritu del héroe asciende y desaparece. Si quedan vidas, reapareces en tu posición de salida con tres segundos de invulnerabilidad. Al completar un nivel, la campaña avanza automáticamente tras la celebración.
 
-Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida continúa. Las tres pociones duran diez segundos y pueden combinarse: roja (velocidad), azul (dos impactos de congelación por disparo) y amarilla (mayor alcance). Sin pociones, el movimiento es más lento y los disparos recorren una parábola corta. Al perder una vida se pierden sus efectos. La estrella de cada mapa vale 500 puntos. Busca 100 puntos extra en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y del modo infinito.
+Cada baja tiene un 8 % de probabilidad de soltar una poción si la partida continúa. Las tres pociones duran hasta que el héroe pierde una vida y pueden combinarse: roja (velocidad), azul (dos impactos de congelación por disparo) y amarilla (mayor alcance). Sin pociones, el movimiento es más lento y los disparos recorren una parábola corta. Al perder una vida se pierden sus efectos. La estrella de cada mapa vale 500 puntos. Busca 100 puntos extra en lo alto del extremo derecho. Cada nivel reinicia vidas y puntos. Los récords son locales al navegador y guardan los cinco mejores resultados de cada nivel y de cada pantalla de supervivencia.
 
-En Infinito, cada nueva oleada aparece a un mínimo de 150 píxeles de tu posición en el campo lógico. Desaparecen los proyectiles rivales anteriores y tienes al menos 1,5 segundos de invulnerabilidad.
+En Supervivencia puedes elegir cualquiera de las 100 pantallas sin desbloquearlas en campaña. Cada oleada (incluida la primera) aparece a un mínimo de 150 píxeles de tu posición en el campo lógico. Desaparecen los proyectiles rivales anteriores y tienes al menos 1,5 segundos de invulnerabilidad.
 
 ## Campaña
 

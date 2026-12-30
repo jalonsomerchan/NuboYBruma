@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:browser": "npm run build && node verify-menu.mjs && node verify.mjs && node verify-mechanics.mjs"
+    "test:browser": "npm run build && node verify-menu.mjs && node verify.mjs && node verify-mechanics.mjs && node verify-coop.mjs"
   },
   "dependencies": {
     "@fontsource/lilita-one": "^6.0.0",

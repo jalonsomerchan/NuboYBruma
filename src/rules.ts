@@ -35,14 +35,10 @@ export const powers = [
 ] as const;
 export type PowerId = 0 | 1 | 2;
 export type PowerTimers = [number, number, number];
-export const powerDuration = 10 * 60;
 export const emptyPowers = (): PowerTimers => [0, 0, 0];
 export const activePower = (timers: PowerTimers, id: PowerId) => timers[id] > 0;
 export function collectPower(timers: PowerTimers, id: PowerId) {
-  timers[id] = powerDuration;
-}
-export function tickPowers(timers: PowerTimers) {
-  for (const id of [0, 1, 2] as const) timers[id] = Math.max(0, timers[id] - 1);
+  timers[id] = 1;
 }
 export const elite = [
   ["Pinza polar", 76, 5, "claw"],
