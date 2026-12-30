@@ -212,7 +212,11 @@ try {
       pl.allowGravity && pl.velocity.y < -300,
       "jump did not dismount rider",
     );
-    await ticks(22);
+    reset(enemy2, pl.x, pl.y);
+    await ticks(6);
+    check(window.__hud.hp[0] === hp, "jump exit did not protect from contact");
+    reset(enemy2, 45, 138);
+    await ticks(16);
     vx = enemy.velocity.x;
     reset(enemy, 400, 420);
     enemy.setVelocityX(vx);
@@ -226,6 +230,13 @@ try {
       await ticks(1);
     }
     check(pl.allowGravity, "destroyed ball left rider attached");
+    reset(enemy2, pl.x, pl.y);
+    await ticks(6);
+    check(
+      window.__hud.hp[0] === hp,
+      "destroyed ball exit did not protect from contact",
+    );
+    reset(enemy2, 45, 138);
     enemy2.setAllowGravity(true);
     enemy3.setAllowGravity(true);
     return { start, hp, detached: pl.allowGravity };
