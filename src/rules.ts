@@ -90,6 +90,34 @@ export function landing(
 export function freeze(hits: number, id: number, force = 1) {
   return Math.min(roster[id][2], hits + force);
 }
+// Two seconds from the last successful hit at the simulation's 60 Hz.
+export const partialSnowTicks = 120;
+export const fullSnowTicks = 360;
+export const rideExitInvulnerabilityTicks = 30;
+export function snowImpact(ice: number, id: number, force = 1) {
+  const amount = freeze(ice, id, force);
+  return {
+    ice: amount,
+    partialTicks: amount < roster[id][2] ? partialSnowTicks : 0,
+    ttl: amount === roster[id][2] ? fullSnowTicks : 0,
+  };
+}
+export function tickPartialSnow(ice: number, ticks: number) {
+  const partialTicks = Math.max(0, ticks - 1);
+  return { ice: partialTicks ? ice : 0, partialTicks };
+}
+export function bossImpact(damage: number, id: number, force = 1) {
+  const total = Math.min(roster[id][2], damage + force);
+  return { damage: total, defeated: total >= roster[id][2] };
+}
+export const contactDanger = (
+  boss: boolean,
+  ice: number,
+  ttl: number,
+  roll: boolean,
+) => boss || (!ice && !ttl && !roll);
+export const exitInvulnerability = (current: number) =>
+  Math.max(current, rideExitInvulnerabilityTicks);
 export const points = (chain: number) => 100 * Math.min(chain, 10);
 export function input(keys: Set<string>, pad?: Gamepad) {
   const has = (...codes: string[]) => codes.some((c) => keys.has(c));
