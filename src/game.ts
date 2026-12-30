@@ -13,6 +13,8 @@ import {
 } from "./combat";
 import { combatArt, makeTrap } from "./effects";
 import Phaser from "phaser";
+import { stageMap } from "./session";
+import { gameplayPads } from "./controller";
 import { waveGraceTicks, waveSpawns } from "./waves";
 import { volley } from "./attacks";
 import { maps } from "./maps";
@@ -68,7 +70,8 @@ export function launch(
   end: (h: HUD, win: boolean) => void,
 ) {
   const endless = index < 0,
-    map = maps[endless ? 0 : index],
+    mapIndex = stageMap(index),
+    map=maps[mapIndex],
     q = p.quality;
   const h = { ...blank, hp: coop ? [3, 3] : [3] };
   const sound = (f: number, d?: number, t?: number) => {
@@ -98,7 +101,7 @@ export function launch(
         .setDisplaySize(840, 470)
         .setTint(0xb9c5e0);
       this.cameras.main.setZoom(q).centerOn(400, 225);
-      drawTerrain(this, endless ? 0 : index);
+      drawTerrain(this, mapIndex);
       const icon = (x: number, y: number, f: number, size: number) =>
         this.add.image(x, y, "foes", f).setDisplaySize(size, size);
       const effects = this.add.graphics().setDepth(5);
@@ -174,7 +177,9 @@ export function launch(
         return actor(x, y, (p.hero + i) % 2, true);
       });
       const enemies: Actor[] = [];
-      for (const { platform, kind } of map.enemies) {
+      if(endless) {
+        for(const {x,y,kind} of waveSpawns(map,1,players.map(a=>a.b)))enemies.push(actor(x,y,kind));
+      } else for (const { platform, kind } of map.enemies) {
         const l = map.ledges[platform];
         enemies.push(actor(l.x + l.w / 2, l.y, kind));
       }
@@ -439,9 +444,7 @@ export function launch(
               .lineStyle(2, powers[item.id].color)
               .strokeCircle(item.s.x, item.s.y, 16);
         if (tick - last >= 120) h.combo = 0;
-        const pads = Array.from(navigator.getGamepads?.() ?? []).filter(
-          Boolean,
-        ) as Gamepad[];
+        const pads = gameplayPads();
         players.forEach((a, i) => {
           if (!h.hp[i] || a.respawning) return;
           move(a);
