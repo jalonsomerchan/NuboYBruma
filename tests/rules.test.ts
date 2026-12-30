@@ -99,6 +99,7 @@ it("awards potions on 8% of rolls, with equal chances for each kind", () => {
     rollPower((i + 0.5) / 1000),
   );
   expect(rolls.filter((r) => r === null)).toHaveLength(920);
-  for (let i = 0; i < 5; i++)
-    expect(rolls.filter((r) => r === i)).toHaveLength(16);
+  expect(rolls.filter((r) => r === 0)).toHaveLength(27);
+  expect(rolls.filter((r) => r === 1)).toHaveLength(26);
+  expect(rolls.filter((r) => r === 2)).toHaveLength(27);
 });

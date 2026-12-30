@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { spikeHeight, spikePhase } from "./combat";
+import { powers } from "./rules";
 
 // Pixel coordinates keep the projectile's bright tip on the collision point.
 const palette: Record<string, string> = {
@@ -14,7 +15,7 @@ const palette: Record<string, string> = {
   i: "#d8fcff",
 };
 export function combatArt(scene: Phaser.Scene) {
-  function pixelTexture(key: string, rows: string[]) {
+  function pixelTexture(key: string, rows: string[], colors = palette) {
     const texture = scene.textures.createCanvas(
       key,
       Math.max(...rows.map((r) => r.length)),
@@ -23,13 +24,37 @@ export function combatArt(scene: Phaser.Scene) {
     const ctx = texture.getContext();
     rows.forEach((row, y) =>
       [...row].forEach((color, x) => {
-        if (!palette[color]) return;
-        ctx.fillStyle = palette[color];
+        if (!colors[color]) return;
+        ctx.fillStyle = colors[color];
         ctx.fillRect(x, y, 1, 1);
       }),
     );
     texture.refresh();
   }
+  for (const [id, power] of powers.entries())
+    pixelTexture(
+      "potion" + id,
+      [
+        "....kkkk....",
+        "...kyyyyk...",
+        "...kwwwwk...",
+        "....kiik....",
+        "....kiik....",
+        "...kiiibk...",
+        "..kiiibbkk..",
+        ".kiwwbbbppk.",
+        ".kiwccccppk.",
+        ".kiccccccck.",
+        ".kcccccccck.",
+        ".kcccccccck.",
+        "..kkkkkkkk..",
+      ],
+      {
+        ...palette,
+        c: "#" + power.color.toString(16).padStart(6, "0"),
+        p: "#315170",
+      },
+    );
   pixelTexture("flare", [
     "..........kkkkk.....",
     "......pppkrryyokk...",

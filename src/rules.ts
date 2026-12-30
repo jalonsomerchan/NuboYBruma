@@ -28,7 +28,22 @@ export const bosses = [
   ["Conde Umbral", 86, 23, "seek"],
   ["Tempestad", 96, 26, "storm"],
 ] as const;
-export const powers = ["Doble", "Turbo", "SuperSalto", "Explosión", "Escudo"];
+export const powers = [
+  { name: "Velocidad", color: 0xff5555, css: "#ff777a", key: "speed" },
+  { name: "Fuerza", color: 0x439fff, css: "#84c7ff", key: "force" },
+  { name: "Alcance", color: 0xffd849, css: "#ffe077", key: "range" },
+] as const;
+export type PowerId = 0 | 1 | 2;
+export type PowerTimers = [number, number, number];
+export const powerDuration = 10 * 60;
+export const emptyPowers = (): PowerTimers => [0, 0, 0];
+export const activePower = (timers: PowerTimers, id: PowerId) => timers[id] > 0;
+export function collectPower(timers: PowerTimers, id: PowerId) {
+  timers[id] = powerDuration;
+}
+export function tickPowers(timers: PowerTimers) {
+  for (const id of [0, 1, 2] as const) timers[id] = Math.max(0, timers[id] - 1);
+}
 export const elite = [
   ["Pinza polar", 76, 5, "claw"],
   ["Zorro de cuerda", 105, 5, "sprint"],
@@ -76,8 +91,8 @@ export function landing(
 ) {
   return x >= p.x && x <= p.x + p.w && prev <= p.y && y >= p.y;
 }
-export function freeze(hits: number, id: number) {
-  return Math.min(roster[id][2], hits + 1);
+export function freeze(hits: number, id: number, force = 1) {
+  return Math.min(roster[id][2], hits + force);
 }
 export const points = (chain: number) => 100 * Math.min(chain, 10);
 export function input(keys: Set<string>, pad?: Gamepad) {
@@ -96,7 +111,12 @@ export function input(keys: Set<string>, pad?: Gamepad) {
 }
 export const gravity = 1250,
   jumpSpeed = 565,
-  runSpeed = 245;
+  runSpeed = 225;
+export const walkSpeed = 155;
+export const boostedRunSpeed = 335;
+export function moveSpeed(run: number, boosted: boolean) {
+  return boosted ? boostedRunSpeed : run > 9 ? runSpeed : walkSpeed;
+}
 export const chainAt = (previous: number, elapsed: number) =>
   elapsed < 120 ? previous + 1 : 1;
 export const thaw = (ticks: number) => Math.max(0, ticks - 1);
@@ -107,5 +127,7 @@ export const respawnTicks = 3 * 60;
 export const playerStart = (slot: number) => ({ x: 55 + 65 * slot, y: 418 });
 export function rollPower(roll: number) {
   const chance = 0.08;
-  return roll < chance ? Math.floor((roll / chance) * powers.length) : null;
+  return roll < chance
+    ? (Math.floor((roll / chance) * powers.length) as PowerId)
+    : null;
 }

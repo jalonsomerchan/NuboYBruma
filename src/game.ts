@@ -1,5 +1,16 @@
 import { drawTerrain } from "./terrain";
-import { spikeHit, wallImpact } from "./combat";
+import {
+  spikeHit,
+  wallImpact,
+  snowballContact,
+  snowballRollSpeed,
+  snowballJumpSpeed,
+  stompJumpSpeed,
+  snowShotConfig,
+  advanceShot,
+  deathAnimationMs,
+  respawnDelayMs,
+} from "./combat";
 import { combatArt, makeTrap } from "./effects";
 import Phaser from "phaser";
 import { waveGraceTicks, waveSpawns } from "./waves";
@@ -19,7 +30,12 @@ import {
   points,
   gravity,
   jumpSpeed,
-  runSpeed,
+  moveSpeed,
+  emptyPowers,
+  tickPowers,
+  collectPower,
+  activePower,
+  type PowerId,
   chainAt,
   thaw,
   canTakeDamage,
@@ -39,7 +55,7 @@ export const blank = {
   kills: 0,
   best: 0,
   star: false,
-  power: "",
+  power: [] as { id: PowerId; player: number; remaining: number }[],
   boss: "",
 };
 type HUD = typeof blank;
@@ -128,8 +144,11 @@ export function launch(
           bounces: 0,
           cd: 0,
           inv: player ? 100 : 0,
-          buff: -1,
-          time: 0,
+          buffs: emptyPowers(),
+          respawning: false,
+          moveDir: 0,
+          framePrevY: y,
+          frameVy: 0,
           drop: 0,
           prev: y,
           jumped: false,
@@ -160,13 +179,12 @@ export function launch(
         enemies.push(actor(l.x + l.w / 2, l.y, kind));
       }
       const pool = this.add.group(),
-        drops: { s: Phaser.GameObjects.Image; id: number }[] = [];
+        drops: { s: Phaser.GameObjects.Image; id: PowerId | -1 }[] = [];
       const shots: {
         s: Phaser.GameObjects.Image;
-        vx: number;
-        vy: number;
+        motion: Parameters<typeof advanceShot>[0];
         bad: boolean;
-        blast: boolean;
+        force: number;
       }[] = [];
       const bolt = (
         x: number,
@@ -174,7 +192,7 @@ export function launch(
         vx: number,
         vy: number,
         bad = false,
-        blast = false,
+        snow?: ReturnType<typeof snowShotConfig>,
       ) => {
         const s = pool.get(x, y, "foes", 13) as Phaser.GameObjects.Image;
         if (bad)
@@ -182,11 +200,29 @@ export function launch(
             .setOrigin(0.74, 0.5)
             .setRotation(Math.atan2(vy, vx));
         else s.setTexture("foes", 13).setOrigin(0.5).setRotation(0);
-        s.setActive(true)
+        s.clearTint()
+          .setActive(true)
           .setVisible(true)
           .setDepth(6)
-          .setDisplaySize(bad ? 38 : blast ? 26 : 18, blast ? 26 : 18);
-        shots.push({ s, vx, vy, bad, blast });
+          .setDisplaySize(
+            bad ? 38 : (snow?.size ?? 18),
+            bad ? 18 : (snow?.size ?? 18),
+          );
+        if (!bad && snow?.force === 2) s.setTint(0x9ae0ff);
+        shots.push({
+          s,
+          motion: {
+            x,
+            y,
+            vx,
+            vy,
+            age: 0,
+            gravity: snow?.gravity ?? 0,
+            lifetime: snow?.lifetime ?? Infinity,
+          },
+          bad,
+          force: snow?.force ?? 1,
+        });
       };
       const burst = (x: number, y: number, color = 0xffffff) => {
         if (!p.fx) return;
@@ -203,10 +239,14 @@ export function launch(
           });
         }
       };
-      const drop = (x: number, y: number, id: number) => {
-        const s = icon(x, y, id < 0 ? 14 : 15, 30).setTint(
-          [0xffffaa, 0x66ff99, 0xff88ff, 0xff8855, 0xffffff][id] ?? 0xffffff,
-        );
+      const drop = (x: number, y: number, id: PowerId | -1) => {
+        const s =
+          id < 0
+            ? icon(x, y, 14, 30)
+            : this.add
+                .image(x, y, "potion" + id)
+                .setDisplaySize(24, 26)
+                .setDepth(4);
         drops.push({ s, id });
         this.tweens.add({
           targets: s,
@@ -259,9 +299,9 @@ export function launch(
         sound(350 + h.combo * 90);
         burst(x, y - 20, 0xffdb43);
       };
-      function hit(a: Actor) {
+      function hit(a: Actor, force = 1) {
         if (a.roll || a.ttl) return;
-        a.ice = freeze(a.ice, a.id);
+        a.ice = freeze(a.ice, a.id, force);
         burst(a.b.x, a.b.y - 18);
         sound(670);
         if (a.ice === roster[a.id][2]) {
@@ -270,41 +310,89 @@ export function launch(
           a.b.setVelocity(0, 0);
         }
       }
+      const rollBall = (a: Actor, dir: number) => {
+        a.roll = true;
+        a.dir = dir || a.dir;
+        a.b.setVelocityX(a.dir * snowballRollSpeed);
+      };
       const harm = (a: Actor, i: number) => {
-        if (!canTakeDamage(h.hp[i], a.inv)) return;
-        const shielded = a.buff === 4;
-        if (shielded) {
-          a.time = 0;
-          a.buff = -1;
-        } else h.hp[i]--;
-        a.inv = 125;
+        if (a.respawning || !canTakeDamage(h.hp[i], a.inv)) return;
+        h.hp[i]--;
+        a.inv = respawnTicks;
+        a.respawning = true;
+        a.moveDir = 0;
+        a.buffs = emptyPowers();
+        const { x, y } = a.b;
+        a.b.setVelocity(0, 0);
+        a.b.setAllowGravity(false);
+        a.s.setVisible(false);
         sound(230, 0.32, 48);
-        burst(a.b.x, a.b.y - 20, 0xff6262);
+        burst(x, y - 20, 0xff6262);
         if (p.fx) this.cameras.main.shake(100, 0.004);
-        if (!h.hp[i]) a.s.play(heroes[a.id] + "lose");
-        else if (!shielded) {
-          const { x, y } = playerStart(i);
-          a.b.reset(x, y);
-          Object.assign(a, {
-            prev: y,
-            dir: 1,
-            drop: 0,
-            run: 0,
-            push: 0,
-            cd: 0,
-            ground: false,
-            inv: respawnTicks,
+        // Keep the hero's identity: a frosted, translucent spirit rises from
+        // the point of impact, independent of the player's next life.
+        const spirit = this.add
+          .sprite(x, y + 2, heroes[a.id], 0)
+          .setOrigin(0.5, 1)
+          .setDisplaySize(a.size, a.size)
+          .setFlipX(a.dir < 0)
+          .setDepth(9)
+          .setTint(0x9bdcff)
+          .setAlpha(0.92);
+        const halo = this.add
+          .ellipse(x, y - 20, 44, 13, 0xc8f7ff, 0.18)
+          .setStrokeStyle(2, 0xd8faff, 0.8)
+          .setDepth(8);
+        this.tweens.add({
+          targets: spirit,
+          y: y - 83,
+          alpha: 0,
+          scaleX: spirit.scaleX * 0.68,
+          scaleY: spirit.scaleY * 1.15,
+          duration: deathAnimationMs,
+          onComplete: () => spirit.destroy(),
+        });
+        this.tweens.add({
+          targets: halo,
+          y: y - 97,
+          alpha: 0,
+          duration: deathAnimationMs,
+          onComplete: () => halo.destroy(),
+        });
+        if (h.hp[i])
+          this.time.delayedCall(respawnDelayMs, () => {
+            if (over) return;
+            const { x, y } = playerStart(i);
+            a.b.reset(x, y);
+            a.b.setAllowGravity(true);
+            Object.assign(a, {
+              prev: y,
+              framePrevY: y,
+              frameVy: 0,
+              dir: 1,
+              drop: 0,
+              run: 0,
+              push: 0,
+              cd: 0,
+              jumped: false,
+              ground: false,
+              inv: respawnTicks,
+              respawning: false,
+            });
+            a.s
+              .setPosition(x, y + 2)
+              .setVisible(true)
+              .setAlpha(1)
+              .setFlipX(false)
+              .play(heroes[a.id] + "hurt");
+            burst(x, y - 20, 0x88ffff);
           });
-          a.s
-            .setPosition(x, y + 2)
-            .setFlipX(false)
-            .play(heroes[a.id] + "hurt");
-          burst(x, y - 20, 0x88ffff);
-        }
       };
       function move(a: Actor) {
         const { b } = a;
-        const radius = a.roll ? a.size / 2 : 16;
+        const radius = a.roll || a.ttl ? a.size / 2 : 16;
+        a.framePrevY = a.prev;
+        a.frameVy = b.velocity.y;
         b.position.x = Phaser.Math.Clamp(b.x, radius, 800 - radius);
         if (map.world >= 5 && b.y < 83 && b.velocity.y < 0) {
           b.position.y = 83;
@@ -332,9 +420,10 @@ export function launch(
       }
       const finish = (won: boolean) => {
         over = true;
-        players.forEach((a, i) =>
-          a.s.play(heroes[a.id] + (won && h.hp[i] ? "win" : "lose")),
-        );
+        players.forEach((a, i) => {
+          if (!a.respawning)
+            a.s.play(heroes[a.id] + (won && h.hp[i] ? "win" : "lose"));
+        });
         sound(won ? 450 : 260, 0.65, won ? 1400 : 50);
         this.physics.pause();
         this.time.delayedCall(900, () => end(h, won));
@@ -345,24 +434,16 @@ export function launch(
         effects.clear();
         for (const update of traps) update(tick);
         for (const item of drops)
-          if (item.id >= 0)
+          if (item.id !== -1)
             effects
-              .lineStyle(
-                2,
-                [0xffee70, 0x66ff99, 0xff88ff, 0xff8855, 0xffffff][item.id],
-              )
+              .lineStyle(2, powers[item.id].color)
               .strokeCircle(item.s.x, item.s.y, 16);
         if (tick - last >= 120) h.combo = 0;
         const pads = Array.from(navigator.getGamepads?.() ?? []).filter(
           Boolean,
         ) as Gamepad[];
         players.forEach((a, i) => {
-          if (!h.hp[i]) {
-            a.b.setVelocity(0, 0);
-            a.b.setAllowGravity(false);
-            a.s.setAlpha(0.5);
-            return;
-          }
+          if (!h.hp[i] || a.respawning) return;
           move(a);
           const { b, s } = a,
             { x, y } = b;
@@ -370,39 +451,39 @@ export function launch(
             i ? new Set() : keys,
             pads[coop && pads.length < 2 ? i - 1 : i],
           );
-          if (--a.time <= 0) a.buff = -1;
+          tickPowers(a.buffs);
           a.inv = Math.max(0, a.inv - 1);
-          if (a.buff === 4)
-            effects.lineStyle(3, 0x8cfaff).strokeCircle(x, y - 22, 29);
           a.cd--;
           a.push--;
           if (c.dir) a.dir = c.dir;
+          a.moveDir = c.dir;
           a.run = c.dir ? a.run + 1 : 0;
-          b.setVelocityX(
-            c.dir * (a.buff === 1 ? 335 : a.run > 9 ? runSpeed : 185),
-          );
+          b.setVelocityX(c.dir * moveSpeed(a.run, activePower(a.buffs, 0)));
           if (c.down && a.ground && y < 420) a.drop = 10;
           if (c.jump && !a.jumped && a.ground) {
-            b.setVelocityY(a.buff === 2 ? -690 : -jumpSpeed);
+            b.setVelocityY(-jumpSpeed);
             sound(275, 0.18, 780);
           }
           a.jumped = c.jump;
           if (c.fire && a.cd <= 0) {
             a.cd = 14;
             sound(510, 0.09, 200);
-            bolt(x, y - 21, a.dir * 7, 0, false, a.buff === 3);
-            if (a.buff === 0) bolt(x, y - 29, a.dir * 7, -0.6);
+            const config = snowShotConfig(
+              a.dir,
+              activePower(a.buffs, 1),
+              activePower(a.buffs, 2),
+            );
+            bolt(x, y - 21, config.vx, config.vy, false, config);
           }
           for (const d of [...drops])
             if (near(a, d.s.x, d.s.y, 31)) {
-              if (d.id < 0) {
+              if (d.id === -1) {
                 h.star = true;
                 h.score += 500;
               } else {
-                a.buff = d.id;
-                a.time = 600;
+                collectPower(a.buffs, d.id);
               }
-              burst(x, y - 20, 0xffdd44);
+              burst(x, y - 20, d.id === -1 ? 0xffdd44 : powers[d.id].color);
               sound(880, 0.3);
               this.tweens.killTweensOf(d.s);
               d.s.destroy();
@@ -416,9 +497,8 @@ export function launch(
           }
           if (map.hazards.some((v, index) => spikeHit(tick, index, v - x, y)))
             harm(a, i);
-          s.setAlpha(a.inv > 0 && tick % 8 < 4 ? 0.55 : 1).setTint(
-            a.buff === 4 ? 0x72ffff : 0xffffff,
-          );
+          if (a.respawning) return;
+          s.setAlpha(a.inv > 0 && tick % 8 < 4 ? 0.55 : 1);
           s.play(
             heroes[a.id] +
               (!h.hp[i]
@@ -450,7 +530,9 @@ export function launch(
             [, speed, max, pattern] = roster[id];
           const target = players.reduce((best, pl, i) =>
             h.hp[i] &&
+            !pl.respawning &&
             (!h.hp[players.indexOf(best)] ||
+              best.respawning ||
               Math.hypot(pl.b.x - x, pl.b.y - y) <
                 Math.hypot(best.b.x - x, best.b.y - y))
               ? pl
@@ -477,6 +559,44 @@ export function launch(
               .fillStyle(0x6efaff)
               .fillRect(x - 17, y - a.size - 3, (34 * a.ice) / max, 2);
           }
+          if (a.ttl || a.roll) {
+            for (const [i, pl] of players.entries()) {
+              if (!h.hp[i] || pl.respawning) continue;
+              const contact = snowballContact({
+                playerX: pl.b.x,
+                playerY: pl.b.y,
+                playerPrevY: pl.framePrevY,
+                playerVy: pl.frameVy,
+                playerDir: pl.moveDir,
+                ballX: x,
+                ballY: y,
+                ballPrevY: a.framePrevY,
+                ballSize: a.size,
+              });
+              if (contact === "stomp") {
+                // Both move upward; the player rebounds faster than the ball
+                // so the two cannot continuously trigger contact each tick.
+                pl.b.position.y = y - a.size;
+                pl.prev = pl.b.y;
+                pl.frameVy = -stompJumpSpeed;
+                pl.ground = false;
+                pl.b.setVelocityY(-stompJumpSpeed);
+                pl.s.setPosition(pl.b.x, pl.b.y + 2);
+                pl.s.play(heroes[pl.id] + "jump", true);
+                b.setVelocityY(-snowballJumpSpeed);
+                a.ground = false;
+                burst(x, y - a.size / 2, 0xd8faff);
+                sound(300, 0.16, 750);
+                break;
+              }
+              if (contact === "push" && !a.roll) {
+                rollBall(a, pl.moveDir);
+                pl.push = 14;
+                sound(185);
+                break;
+              }
+            }
+          }
           if (a.roll) {
             a.coat.setVisible(false);
             s.setTexture("foes", 13)
@@ -490,7 +610,7 @@ export function launch(
               burst(x, y - a.size / 2, 0xb6efff);
               sound(275 + 65 * a.bounces, 0.13, 680);
             }
-            b.setVelocityX(a.dir * 620);
+            b.setVelocityX(a.dir * snowballRollSpeed);
             s.angle += a.dir * 22;
             for (const other of [...enemies])
               if (other !== a && near(other, x, y - 20, 42)) {
@@ -508,11 +628,16 @@ export function launch(
             a.ttl = thaw(a.ttl);
             if (!a.ttl) {
               a.ice = 0;
-              s.setTexture(appearance.texture, appearance.frame);
+              s.setTexture(appearance.texture, appearance.frame)
+                .setOrigin(0.5, 1)
+                .setPosition(x, y + 2);
             } else {
-              s.setTexture("foes", 13).setAlpha(
-                a.ttl < 70 && tick % 10 < 5 ? 0.6 : 1,
-              );
+              s.setTexture("foes", 13)
+                .setOrigin(0.5)
+                .setPosition(x, y - a.size / 2)
+                .setAngle(0)
+                .setAlpha(a.ttl < 70 && tick % 10 < 5 ? 0.6 : 1);
+              b.setVelocityX(0);
               a.coat.setVisible(false);
             }
           } else {
@@ -620,19 +745,20 @@ export function launch(
               .setAlpha((0.85 * a.ice) / max);
           }
           players.forEach((pl, i) => {
-            if (!h.hp[i] || !near(pl, x, y - 20, a.boss ? 40 : 31)) return;
-            if (a.ttl && !a.roll) {
-              a.roll = true;
-              a.dir = pl.dir;
-              pl.push = 14;
-              sound(185);
-            } else if (!a.roll) harm(pl, i);
+            if (
+              !h.hp[i] ||
+              pl.respawning ||
+              !near(pl, x, y - 20, a.boss ? 40 : 31)
+            )
+              return;
+            if (!a.ttl && !a.roll) harm(pl, i);
           });
         }
         for (let j = shots.length - 1; j >= 0; j--) {
-          const { s, vx, vy, bad, blast } = shots[j];
-          s.x += vx;
-          s.y += vy;
+          const { s, motion, bad, force } = shots[j];
+          const expired = advanceShot(motion);
+          const { vx, vy } = motion;
+          s.setPosition(motion.x, motion.y);
           if (bad && p.fx) {
             const tail = (tick + j) % 5;
             const scale = (26 + tail * 2) / Math.hypot(vx, vy);
@@ -640,10 +766,10 @@ export function launch(
               .fillStyle(tail % 2 ? 0xffb829 : 0xff5221, 0.95)
               .fillRect(s.x - vx * scale - 2, s.y - vy * scale - 2, 4, 4);
           }
-          let gone = s.x < 0 || s.x > 800 || s.y < 0 || s.y > 450;
+          let gone = expired || s.x < 0 || s.x > 800 || s.y < 0 || s.y > 450;
           if (bad)
             players.forEach((a, i) => {
-              if (h.hp[i] && near(a, s.x, s.y, 20)) {
+              if (h.hp[i] && !a.respawning && near(a, s.x, s.y, 20)) {
                 harm(a, i);
                 gone = true;
               }
@@ -651,12 +777,8 @@ export function launch(
           else
             for (const a of enemies)
               if (!a.roll && near(a, s.x, s.y, a.boss ? 39 : 25)) {
-                if (a.ttl) {
-                  a.roll = true;
-                  a.dir = Math.sign(vx);
-                } else if (blast)
-                  enemies.filter((e) => near(e, s.x, s.y, 85)).forEach(hit);
-                else hit(a);
+                if (a.ttl) rollBall(a, Math.sign(vx));
+                else hit(a, force);
                 gone = true;
                 break;
               }
@@ -670,12 +792,15 @@ export function launch(
         h.boss = boss
           ? roster[boss.id][0] + " " + (roster[boss.id][2] - boss.ice)
           : "";
-        h.power = players
-          .map((a) =>
-            a.buff >= 0 ? powers[a.buff] + " " + Math.ceil(a.time / 60) : "",
-          )
-          .filter(Boolean)
-          .join(" · ");
+        h.power = players.flatMap((a, player) =>
+          ([0, 1, 2] as const)
+            .filter((id) => activePower(a.buffs, id))
+            .map((id) => ({
+              id,
+              player,
+              remaining: Math.ceil(a.buffs[id] / 60),
+            })),
+        );
         if (tick % 5 === 1 || !h.left) hud({ ...h, hp: [...h.hp] });
         if (!h.hp.some(Boolean)) finish(false);
         else if (!h.left) {

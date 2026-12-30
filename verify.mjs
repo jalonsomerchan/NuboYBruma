@@ -2,7 +2,9 @@ import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
 import { preview } from "vite";
 const server = await preview({ preview: { host: "127.0.0.1", port: 4291 } });
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined,
+});
 try {
   for (const hasTouch of [false, true]) {
     const context = await browser.newContext({
@@ -15,28 +17,41 @@ try {
     page.setDefaultTimeout(5000);
     await page.goto(server.resolvedUrls.local[0]);
     await page.evaluate(async () => {
-      await navigator.serviceWorker.ready;
+      await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(Error("Service worker not ready")), 15000),
+        ),
+      ]);
     });
+    await page.reload();
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     await context.setOffline(true);
     await page.reload();
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
     async function clearFirstStage(next) {
+      // The unboosted parabola has limited range: climb to the middle
+      // terrace and sweep right instead of sniping from the starting edge.
+      const target = page.getByText(next);
       await page.keyboard.down("Space");
-      await page.waitForTimeout(800);
-      assert.doesNotMatch(
-        await page.locator(".hud").innerText(),
-        /Doble|Turbo|SuperSalto|Explosión|Escudo/,
-      );
       await page.keyboard.down("KeyF");
+      await page.waitForTimeout(800);
+      assert.equal(await page.locator(".power-hud").count(), 0);
       await page.keyboard.up("Space");
-      await page.waitForTimeout(3200);
+      await page.waitForTimeout(4500);
       await page.keyboard.down("ArrowRight");
       await page.keyboard.down("Space");
-      await page.waitForTimeout(710);
+      await page.waitForTimeout(750);
       await page.keyboard.up("ArrowRight");
       await page.keyboard.up("Space");
-      await page.getByText(next).waitFor({ timeout: 10000 });
+      await page.waitForTimeout(4500);
+      if (!(await target.isVisible())) {
+        await page.keyboard.down("ArrowRight");
+        await page.waitForTimeout(1900);
+        await page.keyboard.up("ArrowRight");
+      }
+      await target.waitFor({ timeout: 10000 });
       await page.keyboard.up("KeyF");
     }
     await click("Ajustes");

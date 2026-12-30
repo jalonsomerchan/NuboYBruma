@@ -2,7 +2,9 @@ import { chromium } from "@playwright/test";
 import { preview } from "vite";
 import assert from "node:assert/strict";
 const server = await preview({ preview: { host: "127.0.0.1", port: 4292 } });
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined,
+});
 try {
   for (const pad of [false, true]) {
     const page = await browser.newPage({

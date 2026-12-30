@@ -333,3 +333,48 @@ button:focus-visible {
     outline-offset 0.1s,
     filter 0.1s;
 }
+
+.power-hud {
+  position: absolute;
+  top: 8%;
+  left: 1%;
+  right: 1%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45cqw;
+  pointer-events: none;
+  z-index: 1;
+}
+.power-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35cqw;
+  font:
+    1.5cqw "Lilita One",
+    sans-serif;
+  background: #081948eb;
+  border: 0.16cqw solid;
+  border-radius: 0.65cqw;
+  padding: 0.3cqw 0.6cqw;
+  white-space: nowrap;
+}
+.power-badge i {
+  display: block;
+  width: 0.75cqw;
+  height: 0.75cqw;
+  border-radius: 50%;
+  box-shadow: inset 0 0.15cqw #ffffff80;
+}
+.power-help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7cqw;
+  font-size: 1.75cqw;
+}
+@media (pointer: coarse) {
+  .power-hud {
+    left: 8%;
+    right: 8%;
+  }
+}

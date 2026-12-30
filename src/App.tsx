@@ -26,7 +26,7 @@ import {
 import { load, save, result, initial, type Profile } from "./save";
 import { useMenu } from "./menu";
 import { blank, keys, launch } from "./game";
-import { heroes } from "./rules";
+import { heroes, powers } from "./rules";
 import { maps, worlds, worldLevels } from "./maps";
 import { tone } from "./audio";
 import "@fontsource/lilita-one/latin-400.css";
@@ -279,11 +279,26 @@ export default function App() {
               <Skull />
               {h.left}
             </span>{" "}
-            {h.boss} {h.power}
+            {h.boss}
             <button title="Pausa" onClick={pause}>
               <Pause />
             </button>
           </div>
+          {h.power.length > 0 && (
+            <div className="power-hud" aria-label="Potenciadores activos">
+              {h.power.map(({ id, player, remaining }) => (
+                <div
+                  className="power-badge"
+                  key={player + "-" + id}
+                  style={{ borderColor: powers[id].css, color: powers[id].css }}
+                >
+                  <i style={{ backgroundColor: powers[id].css }} />
+                  {coop ? (player === 0 ? "J1 " : "J2 ") : ""}
+                  {powers[id].name} · {remaining}s
+                </div>
+              ))}
+            </div>
+          )}
           <div className="touch">
             {touch("KeyA", <ChevronLeft />)}
             {touch("KeyD", <ChevronRight />)}
@@ -464,9 +479,24 @@ export default function App() {
                   Dispara con F, Z o X. Pausa con Esc o Start.
                 </p>
                 <p>
-                  Congela a cada rival y empuja la bola al tocarla o dispararle.
-                  Las bolas rebotan tres veces. Salta los pinchos cuando veas
-                  «!» y esquiva las ráfagas de fuego.
+                  Congela a cada rival. Empuja la bola desde un lado o dispárale
+                  para ponerla a rodar. Si aterrizas encima, la bola y tú
+                  saltáis. Las bolas rebotan tres veces. Salta los pinchos
+                  cuando veas «!» y esquiva las ráfagas de fuego.
+                </p>
+                <p className="power-help">
+                  {powers.map((power, id) => (
+                    <span key={power.key} style={{ color: power.css }}>
+                      ●{" "}
+                      {
+                        [
+                          "Rojo: más velocidad",
+                          "Azul: doble congelación",
+                          "Amarillo: alcance mayor",
+                        ][id]
+                      }
+                    </span>
+                  ))}
                 </p>
                 <small>
                   ★ Busca las estrellas y explora los rincones altos.
