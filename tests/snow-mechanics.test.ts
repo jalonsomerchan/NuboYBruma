@@ -202,3 +202,11 @@ it("gives half a second of immunity on exit without shortening an existing prote
     expect(canTakeDamage(3, remaining)).toBe(false);
   expect(canTakeDamage(3, 0)).toBe(true);
 });
+
+it("protects a snowball rider from damage even after timed immunity expires", async () => {
+  const { canTakeDamage, exitInvulnerability } = await import("../src/rules");
+  expect(canTakeDamage(3, 0, true)).toBe(false);
+  expect(canTakeDamage(3, -1, true)).toBe(false);
+  expect(canTakeDamage(3, exitInvulnerability(0), false)).toBe(false);
+  expect(canTakeDamage(3, 0, false)).toBe(true);
+});
