@@ -109,3 +109,15 @@ export function advanceShot(m: ShotMotion) {
   m.vy += m.gravity;
   return ++m.age >= m.lifetime;
 }
+
+// Relative swept collision detects a fast rolling ball passing an idle or moving
+// player even when neither endpoint overlaps. The player's feet must intersect
+// the side of the snowball; an airborne landing is handled by snowballContact.
+export function rollingBallContact(c: BallContact & { playerPrevX: number; ballPrevX: number }) {
+  const radius = c.ballSize / 2 + 16;
+  const before = c.ballPrevX - c.playerPrevX;
+  const after = c.ballX - c.playerX;
+  const crosses = Math.min(before, after) <= radius && Math.max(before, after) >= -radius;
+  return crosses && c.playerY > c.ballY - c.ballSize + 8 && c.playerY - 38 < c.ballY - 5;
+}
+export const rideReentryTicks = 22;

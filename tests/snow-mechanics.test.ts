@@ -3,6 +3,7 @@ import {
   advanceShot,
   snowShotConfig,
   snowballContact,
+  rollingBallContact,
   snowballJumpSpeed,
   stompJumpSpeed,
   deathAnimationMs,
@@ -15,28 +16,25 @@ import {
   freeze,
   moveSpeed,
   powers,
-  powerDuration,
   rollPower,
-  tickPowers,
   roster,
 } from "../src/rules";
 
-it("keeps all three distinct upgrades independently active, refreshing only the one collected", () => {
+it("keeps upgrades independently active until a heart is lost, without expiration", () => {
   const timers = emptyPowers();
+  const teammate = emptyPowers();
   expect(powers.map((p) => p.key)).toEqual(["speed", "force", "range"]);
   collectPower(timers, 0);
-  for (let j = 0; j < 80; j++) tickPowers(timers);
   collectPower(timers, 1);
   collectPower(timers, 2);
-  expect(timers).toEqual([powerDuration - 80, powerDuration, powerDuration]);
-  expect(moveSpeed(20, activePower(timers, 0))).toBeGreaterThan(
-    moveSpeed(20, false),
-  );
+  collectPower(teammate, 2);
+  expect(timers).toEqual([1, 1, 1]);
+  expect(moveSpeed(20, activePower(timers, 0))).toBeGreaterThan(moveSpeed(20, false));
   expect(moveSpeed(0, false)).toBeLessThan(moveSpeed(20, false));
-  for (let j = 0; j < powerDuration - 80; j++) tickPowers(timers);
-  expect(timers).toEqual([0, 80, 80]);
   collectPower(timers, 2);
-  expect(timers).toEqual([0, 80, powerDuration]);
+  expect(timers).toEqual([1, 1, 1]);
+  expect(emptyPowers()).toEqual([0, 0, 0]);
+  expect(teammate).toEqual([0, 0, 1]);
   expect(rollPower(0.07999)).toBe(2);
   expect(rollPower(0.08)).toBeNull();
 });
@@ -130,4 +128,13 @@ it("lets the spirit finish independently of respawn and before the existing 900m
   expect(respawnDelayMs).toBeGreaterThan(0);
   expect(deathAnimationMs).toBeGreaterThan(respawnDelayMs);
   expect(deathAnimationMs).toBeLessThan(900);
+});
+
+it("detects fast lateral rolling contact including a stationary player, but not a player above or below", () => {
+  const contact = { playerX: 400, playerPrevX: 400, playerY: 420, playerPrevY: 420, playerVy: 0, playerDir: 0, ballX: 460, ballPrevX: 340, ballY: 420, ballPrevY: 420, ballSize: 46 };
+  expect(rollingBallContact(contact)).toBe(true);
+  expect(rollingBallContact({...contact, playerY: 370})).toBe(false);
+  expect(rollingBallContact({...contact, playerY: 469})).toBe(false);
+  expect(rollingBallContact({...contact, ballPrevX: 460, ballX: 470})).toBe(false);
+  expect(rollingBallContact({...contact, ballPrevX: 460, ballX: 340})).toBe(true);
 });
